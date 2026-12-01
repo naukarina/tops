@@ -99,6 +99,10 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
   // Show the edit/delete buttons greyed out for every access level
   @Input() editDisabled = false;
   @Input() deleteDisabled = false;
+  // The row action behind enableDelete; pages that cancel instead of delete change icon and label.
+  @Input() deleteIcon = 'delete';
+  @Input() deleteLabel = 'Delete';
+  @Input() canDelete?: (item: T) => boolean; // per-row: false greys the button out
   @Input() dropdownFilters: DropdownFilter<T>[] = [];
   @Input() title = '';
   @Input() newRoute = '';

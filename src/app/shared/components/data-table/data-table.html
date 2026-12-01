@@ -84,14 +84,14 @@
                 }
 
                 @if (enableDelete) {
-                @if (deleteDisabled) {
-                <button mat-icon-button color="warn" disabled>
-                    <mat-icon>delete</mat-icon>
+                @if (deleteDisabled || (canDelete && !canDelete(element))) {
+                <button mat-icon-button color="warn" disabled [attr.aria-label]="deleteLabel">
+                    <mat-icon>{{ deleteIcon }}</mat-icon>
                 </button>
                 } @else {
                 <button *appHasAccess="[featureName, 'admin']" mat-icon-button color="warn"
-                    (click)="onDeleteClick(element)">
-                    <mat-icon>delete</mat-icon>
+                    [attr.aria-label]="deleteLabel" [title]="deleteLabel" (click)="onDeleteClick(element)">
+                    <mat-icon>{{ deleteIcon }}</mat-icon>
                 </button>
                 }
                 }

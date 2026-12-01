@@ -15,7 +15,20 @@ export enum SalesOrderCategory {
   B2B = 'B2B',
 }
 
+/**
+ * Set when someone cancels the order. The order becomes CANCELLED once all its
+ * reservations are cancelled; late reservation cancellations may first need
+ * the supplier's confirmation (then completedAt stays null until they are accepted).
+ */
+export interface SalesOrderCancellation {
+  requestedAt: Timestamp;
+  requestedBy: string;
+  requestedByName: string;
+  completedAt: Timestamp | null;
+}
+
 export interface SalesOrder extends BaseDocument {
+  cancellation?: SalesOrderCancellation | null;
   // Order details
   orderNumber: number;
   status: SalesOrderStatus;

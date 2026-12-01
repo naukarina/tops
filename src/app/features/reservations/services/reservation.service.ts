@@ -5,11 +5,17 @@ import {
   collection,
   collectionData,
   doc,
+  getDoc,
   query,
+  updateDoc,
   where,
 } from '@angular/fire/firestore';
+import {
+  SalesOrder,
+  SalesOrderStatus,
+} from '../../sales-orders/models/sales-order.model';
 import { Observable, firstValueFrom, of } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { filter, map, switchMap, take } from 'rxjs/operators';
 
 import { BaseService } from '../../../core/services/base.service';
 import { CompanyService } from '../../../core/services/company.service';
@@ -66,8 +72,19 @@ export class ReservationService extends BaseService<Reservation> {
   }
 
   getBySalesOrder(salesOrderId: string): Observable<Reservation[]> {
-    const q = query(this.collection, where('salesOrderId', '==', salesOrderId));
-    return collectionData(q, { idField: 'id' }) as Observable<Reservation[]>;
+    // The companyId filter is required by the Firestore rules (lists must be limited to the own company).
+    return this.authService.userProfileState$.pipe(
+      filter((profile) => !!profile?.companyId),
+      take(1),
+      switchMap((profile) => {
+        const q = query(
+          this.collection,
+          where('companyId', '==', profile!.companyId),
+          where('salesOrderId', '==', salesOrderId),
+        );
+        return collectionData(q, { idField: 'id' }) as Observable<Reservation[]>;
+      }),
+    );
   }
 
   /**
@@ -249,6 +266,33 @@ export class ReservationService extends BaseService<Reservation> {
 
     await this.addHistory(reservation, decided);
     await this.update(reservation.id, update);
+
+    if (update.status === ReservationStatus.CANCELLED) {
+      await this.completeOrderCancellationIfDone(reservation.salesOrderId);
+    }
+  }
+
+  /**
+   * A sales order whose cancellation was requested becomes CANCELLED once
+   * every one of its reservations is cancelled (late ones only after the
+   * supplier accepted). Returns true when the order is (now) cancelled.
+   */
+  async completeOrderCancellationIfDone(salesOrderId: string | null | undefined): Promise<boolean> {
+    if (!salesOrderId) return false;
+    const orderRef = doc(this.firestore, 'sales-orders', salesOrderId);
+    const order = (await getDoc(orderRef)).data() as SalesOrder | undefined;
+    if (!order?.cancellation) return false;
+    if (order.cancellation.completedAt) return true;
+
+    const reservations = await firstValueFrom(this.getBySalesOrder(salesOrderId));
+    if (reservations.some((r) => r.status !== ReservationStatus.CANCELLED)) return false;
+
+    await updateDoc(orderRef, {
+      status: SalesOrderStatus.CANCELLED,
+      'cancellation.completedAt': Timestamp.now(),
+      updatedAt: new Date(),
+    });
+    return true;
   }
 
   getHistory(reservationId: string): Observable<ReservationChangeRecord[]> {

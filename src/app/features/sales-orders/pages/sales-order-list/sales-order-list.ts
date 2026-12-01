@@ -72,7 +72,10 @@ export class SalesOrderListComponent {
     {
       columnDef: 'status',
       header: 'Status',
-      cell: (so) => so.status,
+      cell: (so) =>
+        so.cancellation && so.status !== SalesOrderStatus.CANCELLED
+          ? `${so.status} (cancellation pending)`
+          : so.status,
       isSortable: true,
     },
     {
@@ -140,19 +143,33 @@ export class SalesOrderListComponent {
 
   salesOrderEditRoute = (so: SalesOrder) => ['/sales-orders', 'edit', so.id];
 
-  async onDeleteSalesOrder(so: SalesOrder) {
+  /** Cancelled orders, and orders whose cancellation is already under way, cannot be cancelled again. */
+  canCancel = (so: SalesOrder) => so.status !== SalesOrderStatus.CANCELLED && !so.cancellation;
+
+  /** Cancels the order and its reservations (never deletes them). */
+  async onCancelSalesOrder(so: SalesOrder) {
+    const label = so.orderNumber > 0 ? `#${String(so.orderNumber).padStart(7, '0')}` : '(new)';
     if (
-      confirm(
-        `Are you sure you want to delete Sales Order #${String(so.orderNumber).padStart(7, '0')}`,
+      !confirm(
+        `Cancel Sales Order ${label} and all its reservations?\n\n` +
+          'Late cancellations need the planner’s confirmation first.',
       )
     ) {
-      try {
-        await this.salesOrderService.delete(so.id);
-        this.notificationService.showSuccess('Sales Order deleted successfully.');
-      } catch (error) {
-        console.error('Error deleting sales order:', error);
-        this.notificationService.showError('Failed to delete sales order.');
+      return;
+    }
+    try {
+      const result = await this.salesOrderService.cancelSalesOrder(so);
+      if (result.orderCancelled) {
+        this.notificationService.showSuccess(`Sales Order ${label} cancelled.`);
+      } else {
+        this.notificationService.showSuccess(
+          `Cancellation requested: ${result.cancelled} reservation(s) cancelled, ` +
+            `${result.pending} waiting for confirmation. The order is cancelled once they are accepted.`,
+        );
       }
+    } catch (error: any) {
+      console.error('Error cancelling sales order:', error);
+      this.notificationService.showError(error?.message || 'Failed to cancel the sales order.');
     }
   }
 }

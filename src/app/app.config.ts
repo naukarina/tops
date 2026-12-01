@@ -10,6 +10,8 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 import { routes } from './app.routes';
+import { provideExtensions } from './core/extension-points/extension.model';
+import { ALL_EXTENSIONS } from './extensions';
 import { environment } from '../environments/environment';
 import { DATE_PIPE_DEFAULT_OPTIONS } from '@angular/common';
 import { MatNativeDateModule, MAT_DATE_LOCALE } from '@angular/material/core';
@@ -17,6 +19,8 @@ import { MatNativeDateModule, MAT_DATE_LOCALE } from '@angular/material/core';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
+    // Optional extensions: active only for companies that enable them.
+    ...provideExtensions(...ALL_EXTENSIONS),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptorsFromDi()), // Add this line
     provideFirebaseApp(() => initializeApp(environment.firebase)),

@@ -1,4 +1,4 @@
-import { Currency, CurrencyName } from '../../../core/models/currency.model';
+import { Currency, CurrencyName, convertFromBase } from '../../../core/models/currency.model';
 import { Pricelist } from '../../pricelists/models/pricelist.model';
 import { Product } from '../../products/models/product.model';
 
@@ -11,20 +11,12 @@ function toDate(value: any): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-function convertMurTo(murAmount: number, currencyName: CurrencyName, currencies: Currency[]): number {
-  if (!currencyName || currencyName === CurrencyName.MUR) return murAmount;
-  const currency = currencies.find((c) => c.name === currencyName);
-  if (currency && currency.exchangeRate) {
-    return Number((murAmount / currency.exchangeRate).toFixed(2));
-  }
-  return murAmount;
-}
-
 export interface ResolveUnitPriceOptions {
   productId: string;
   tourOperatorId: string | null;
   date: Date | null;
   currencyName: CurrencyName;
+  baseCurrency: CurrencyName; // the company's base currency (product prices are in it)
   pricelists: Pricelist[];
   products: Product[];
   currencies: Currency[];
@@ -33,11 +25,12 @@ export interface ResolveUnitPriceOptions {
 /**
  * Resolves the unit price for a product:
  * 1. The matching tour-operator pricelist (same currency) for the period covering `date`.
- * 2. Fallback: the product's latest validity price (MUR) converted to the target currency.
+ * 2. Fallback: the product's latest validity price (base currency) converted to the target currency.
  * Returns 0 when nothing can be resolved (the user can then type it in).
  */
 export function resolveUnitPrice(opts: ResolveUnitPriceOptions): number {
-  const { productId, tourOperatorId, date, currencyName, pricelists, products, currencies } = opts;
+  const { productId, tourOperatorId, date, currencyName, baseCurrency, pricelists, products, currencies } =
+    opts;
   if (!productId) return 0;
 
   const refDate = date ?? new Date();
@@ -66,11 +59,11 @@ export function resolveUnitPrice(opts: ResolveUnitPriceOptions): number {
     }
   }
 
-  // 2. Fallback to the product's latest validity price (stored in MUR).
+  // 2. Fallback to the product's latest validity price (stored in the base currency).
   const product = products.find((p) => p.id === productId);
   if (product?.validities?.length) {
-    const murPrice = product.validities[product.validities.length - 1].price ?? 0;
-    return convertMurTo(murPrice, currencyName, currencies);
+    const basePrice = product.validities[product.validities.length - 1].price ?? 0;
+    return convertFromBase(basePrice, currencyName, baseCurrency, currencies);
   }
 
   return 0;

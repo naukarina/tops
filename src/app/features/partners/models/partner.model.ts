@@ -37,4 +37,6 @@ export interface Partner extends BaseDocument {
   companyId: string; // Assigned automatically based on the user creating the partner
   subDmc?: string;
   apiCode?: string;
+  // SUPPLIER that plans transfers for us (e.g. ATS): offered on the dispatch page.
+  plansTransfers?: boolean;
 }

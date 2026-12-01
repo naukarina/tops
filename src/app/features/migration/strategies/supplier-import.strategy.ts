@@ -4,11 +4,13 @@ import { IImportStrategy, CsvRow } from '../import-strategy.interface';
 import { Partner, PartnerType } from '../../../features/partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
 import { CurrencyName } from '../../../core/models/currency.model';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 
 @Injectable({ providedIn: 'root' })
 export class SupplierImportStrategy implements IImportStrategy<Partner> {
   name = 'Supplier Partners';
   service = inject(PartnerService);
+  private companySettings = inject(CompanySettingsService);
 
   mapRow(row: CsvRow): Partial<Partner> | null {
     const name = row['name']?.trim();
@@ -23,8 +25,8 @@ export class SupplierImportStrategy implements IImportStrategy<Partner> {
     if (currencyStr && CurrencyName[currencyStr as keyof typeof CurrencyName]) {
       currencyName = CurrencyName[currencyStr as keyof typeof CurrencyName];
     } else {
-      // Default to MUR if missing or invalid
-      currencyName = CurrencyName.MUR;
+      // Default to the company's base currency if missing or invalid
+      currencyName = this.companySettings.baseCurrency;
     }
 
     // --- Parse Boolean for VAT ---

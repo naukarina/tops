@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard, b2bGuard } from './core/auth/auth-guard';
 import { featureGuard } from '@core/auth/feature.guard';
+import { extensionRoutes } from './core/extension-points/extension.guard';
+import { ALL_EXTENSIONS } from './extensions';
 
 export const routes: Routes = [
   {
@@ -224,6 +226,36 @@ export const routes: Routes = [
     ],
   },
   {
+    // Path must match the app-feature key so the sidenav entry links here.
+    path: 'operations',
+    canActivate: [authGuard, featureGuard('operations', 'readonly')],
+    loadComponent: () =>
+      import('./features/operations/operations-page/operations-page').then(
+        (m) => m.OperationsPageComponent,
+      ),
+    data: { breadcrumb: 'Operations' },
+  },
+  {
+    // Path must match the app-feature key so the sidenav entry links here.
+    path: 'reservation-dispatch',
+    canActivate: [authGuard, featureGuard('reservation-dispatch', 'readonly')],
+    loadComponent: () =>
+      import('./features/reservations/reservation-dispatch/reservation-dispatch').then(
+        (m) => m.ReservationDispatchComponent,
+      ),
+    data: { breadcrumb: 'Dispatch' },
+  },
+  {
+    // Path must match the app-feature key so the sidenav entry links here.
+    path: 'reservation-changes',
+    canActivate: [authGuard, featureGuard('reservation-changes', 'readonly')],
+    loadComponent: () =>
+      import('./features/reservations/reservation-change-list/reservation-change-list').then(
+        (m) => m.ReservationChangeListComponent,
+      ),
+    data: { breadcrumb: 'Pending Changes' },
+  },
+  {
     path: 'accommodations',
     canActivate: [authGuard],
     data: { breadcrumb: 'Accommodations' },
@@ -358,5 +390,7 @@ export const routes: Routes = [
       },
     ],
   },
+  // Pages of optional extensions under /ext/<key>/ (guarded by the company's enabled switch).
+  ...extensionRoutes(ALL_EXTENSIONS),
   { path: '**', redirectTo: 'home' }, // Wildcard route
 ];

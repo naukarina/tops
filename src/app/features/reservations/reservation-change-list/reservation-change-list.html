@@ -1,0 +1,105 @@
+<app-list-page>
+    <div class="page-header">
+        <h2>Pending reservation changes</h2>
+        <p class="hint">Late creations, changes and cancellations waiting for confirmation. Most urgent first.</p>
+    </div>
+
+    @if (rows$ | async; as rows) {
+    @if (rows.length === 0) {
+    <div class="empty">
+        <mat-icon>task_alt</mat-icon>
+        <span>Nothing is waiting for confirmation.</span>
+    </div>
+    }
+
+    <div class="change-list">
+        @for (row of rows; track row.reservation.id) {
+        <mat-card class="change-card" appearance="outlined">
+            <div class="change-head">
+                <div class="change-title">
+                    <span class="change-type" [class]="'change-type-' + row.reservation.pendingChange!.type.toLowerCase()">
+                        {{ row.changeLabel }}
+                    </span>
+                    <span class="service">
+                        {{ row.typeLabel }} · {{ row.start | date: 'EEE dd MMM yyyy, HH:mm' }}
+                        @if (urgencyLabel(row); as urgency) {
+                        <span class="urgency" [class]="urgencyClass(row)">{{ urgency }}</span>
+                        }
+                    </span>
+                </div>
+                <a mat-button [routerLink]="['/sales-orders', 'edit', row.reservation.salesOrderId]">
+                    <mat-icon>open_in_new</mat-icon>
+                    Sales order
+                </a>
+            </div>
+
+            <div class="change-body">
+                <div class="details">
+                    <div><span class="label">Guest</span>{{ row.reservation.guestName || '—' }}</div>
+                    <div><span class="label">Product</span>{{ row.reservation.productName || row.reservation.hotelName || '—' }}</div>
+                    @if (row.reservation.fromLocation || row.reservation.toLocation) {
+                    <div>
+                        <span class="label">Route</span>
+                        {{ row.reservation.fromLocation || '—' }} → {{ row.reservation.toLocation || '—' }}
+                    </div>
+                    }
+                    @if (row.reservation.flightNumber) {
+                    <div>
+                        <span class="label">Flight</span>
+                        {{ row.reservation.flightNumber }} {{ row.reservation.flightTime }}
+                    </div>
+                    }
+                    <div><span class="label">Pax</span>
+                        {{ row.reservation.pax?.adult ?? 0 }} A / {{ row.reservation.pax?.child ?? 0 }} C /
+                        {{ row.reservation.pax?.infant ?? 0 }} I
+                    </div>
+                </div>
+
+                @if (row.changes.length > 0) {
+                <table class="diff">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Confirmed</th>
+                            <th>Proposed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (c of row.changes; track c.label) {
+                        <tr>
+                            <td class="label">{{ c.label }}</td>
+                            <td class="from">{{ c.from }}</td>
+                            <td class="to">{{ c.to }}</td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+                }
+            </div>
+
+            <div class="change-foot">
+                <span class="meta">
+                    Requested by {{ row.reservation.pendingChange!.requestedByName }}
+                    · {{ row.reservation.pendingChange!.requestedAt.toDate() | date: 'dd MMM, HH:mm' }}
+                    @if (row.reservation.pendingChange!.reason; as reason) {
+                    · {{ reason }}
+                    }
+                </span>
+                <span class="actions" *appHasAccess="[feature, 'admin']">
+                    <button mat-stroked-button color="warn" type="button" [disabled]="busy.has(row.reservation.id)"
+                        (click)="deny(row)">
+                        <mat-icon>close</mat-icon>
+                        Deny
+                    </button>
+                    <button mat-flat-button color="primary" type="button" [disabled]="busy.has(row.reservation.id)"
+                        (click)="accept(row)">
+                        <mat-icon>check</mat-icon>
+                        Accept
+                    </button>
+                </span>
+            </div>
+        </mat-card>
+        }
+    </div>
+    }
+</app-list-page>

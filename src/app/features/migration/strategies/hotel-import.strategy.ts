@@ -3,12 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { IImportStrategy, CsvRow } from '../import-strategy.interface';
 import { Partner, PartnerType } from '../../../features/partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
-import { CurrencyName } from '../../../core/models/currency.model';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 
 @Injectable({ providedIn: 'root' })
 export class HotelImportStrategy implements IImportStrategy<Partner> {
   name = 'Hotel Partners (from hotel.csv)';
   service = inject(PartnerService);
+  private companySettings = inject(CompanySettingsService);
 
   mapRow(row: CsvRow): Partial<Partner> | null {
     // Use bracket notation to access properties
@@ -31,7 +32,7 @@ export class HotelImportStrategy implements IImportStrategy<Partner> {
         town: row['city']?.trim() || '',
         country: '',
       },
-      currencyName: CurrencyName.MUR, // Set a required default
+      currencyName: this.companySettings.baseCurrency, // required: default to the company's base currency
       remarks: row['remarks']?.trim(),
       hotelInfo: {
         starRating: isNaN(starRating) ? 0 : starRating,

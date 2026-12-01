@@ -1,0 +1,44 @@
+<app-list-page>
+    <div class="page-header">
+        <div>
+            <h2>ATS catalog</h2>
+            <p class="hint">
+                ATS products that your products can be paired with. Import a CSV with the columns
+                <code>id</code> (optional, the legacy ATS product id), <code>code</code>, <code>name</code> and
+                <code>active</code>. Rows with an existing id are updated.
+            </p>
+        </div>
+        <input #fileInput type="file" accept=".csv,text/csv" hidden (change)="onFile($event)" />
+        <button mat-flat-button color="primary" type="button" [disabled]="importing" (click)="fileInput.click()">
+            <mat-icon>upload_file</mat-icon>
+            {{ importing ? 'Importing…' : 'Import CSV' }}
+        </button>
+    </div>
+
+    @for (line of log; track $index) {
+    <p class="log">{{ line }}</p>
+    }
+
+    @if (catalog$ | async; as catalog) {
+    @if (catalog.length === 0) {
+    <p class="empty">No ATS products yet.</p>
+    } @else {
+    <table mat-table [dataSource]="catalog" class="catalog-table">
+        <ng-container matColumnDef="code">
+            <th mat-header-cell *matHeaderCellDef>Code</th>
+            <td mat-cell *matCellDef="let item">{{ item.code || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Name</th>
+            <td mat-cell *matCellDef="let item">{{ item.name }}</td>
+        </ng-container>
+        <ng-container matColumnDef="active">
+            <th mat-header-cell *matHeaderCellDef>Active</th>
+            <td mat-cell *matCellDef="let item">{{ item.isActive === false ? 'No' : 'Yes' }}</td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+    }
+    }
+</app-list-page>

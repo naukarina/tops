@@ -19,4 +19,10 @@ export interface BaseDocument {
   companyId: string; // ID of the company the document belongs to
   companyName: string; // Name of the company the document belongs to
   companyType: CompanyType;
+
+  /**
+   * Data owned by optional extensions, namespaced by extension key
+   * (e.g. extensions.ats). Core code never reads it.
+   */
+  extensions?: Record<string, unknown>;
 }

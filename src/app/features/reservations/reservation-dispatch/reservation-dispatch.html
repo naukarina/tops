@@ -1,0 +1,107 @@
+<app-list-page>
+    <div class="page-header">
+        <h2>Dispatch</h2>
+        <p class="hint">
+            New transfers and excursions waiting for someone to plan them: our own planning or a supplier.
+            Earliest service first.
+        </p>
+    </div>
+
+    @if (vm$ | async; as vm) {
+    @if (vm.rows.length === 0) {
+    <div class="empty">
+        <mat-icon>task_alt</mat-icon>
+        <span>Everything is assigned.</span>
+    </div>
+    }
+
+    <div class="dispatch-list">
+        @for (row of vm.rows; track row.reservation.id) {
+        <mat-card class="dispatch-card" appearance="outlined">
+            <div class="card-head">
+                <div class="service">
+                    {{ row.typeLabel }} · {{ row.start | date: 'EEE dd MMM yyyy, HH:mm' }}
+                    @if (row.reservation.pendingChange?.status === 'PENDING') {
+                    <span class="pending-badge">Change awaiting confirmation</span>
+                    }
+                </div>
+                <a mat-button [routerLink]="['/sales-orders', 'edit', row.reservation.salesOrderId]">
+                    <mat-icon>open_in_new</mat-icon>
+                    Sales order
+                </a>
+            </div>
+
+            <div class="details">
+                <div><span class="label">Guest</span>{{ row.reservation.guestName || '—' }}</div>
+                <div><span class="label">Product</span>{{ row.reservation.productName || '—' }}</div>
+                <div>
+                    <span class="label">Route</span>
+                    {{ row.reservation.fromLocation || '—' }} → {{ row.reservation.toLocation || '—' }}
+                </div>
+                @if (row.reservation.flightNumber || row.reservation.flightTime) {
+                <div>
+                    <span class="label">Flight</span>
+                    {{ row.reservation.flightNumber || '—' }} {{ row.reservation.flightTime }}
+                </div>
+                }
+                <div>
+                    <span class="label">Pax</span>
+                    {{ row.reservation.pax?.adult ?? 0 }} A / {{ row.reservation.pax?.child ?? 0 }} C /
+                    {{ row.reservation.pax?.infant ?? 0 }} I
+                </div>
+            </div>
+
+            <div class="card-foot">
+                @if (row.problem) {
+                <span class="problem">
+                    <mat-icon>error_outline</mat-icon>
+                    {{ row.problem }}: fix it in the sales order first.
+                </span>
+                } @else {
+                <span></span>
+                }
+
+                <span class="actions" *appHasAccess="[feature, 'user']">
+                    <button mat-stroked-button type="button"
+                        [disabled]="!!row.problem || busy.has(row.reservation.id)" (click)="planOurselves(row)">
+                        <mat-icon>directions_car</mat-icon>
+                        Plan ourselves
+                    </button>
+
+                    <!-- Actions of enabled extensions, e.g. "Send to ATS" -->
+                    @for (ext of row.extensionActions; track ext.action.key) {
+                    <span [matTooltip]="ext.reason ?? ''" [matTooltipDisabled]="ext.eligible">
+                        <button mat-flat-button color="accent" type="button"
+                            [disabled]="!ext.eligible || busy.has(row.reservation.id)"
+                            (click)="runExtension(row, ext)">
+                            <mat-icon>{{ ext.action.handler.icon }}</mat-icon>
+                            {{ ext.action.handler.label }}
+                        </button>
+                    </span>
+                    }
+
+                    @if (vm.suppliers.length > 0) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="supplier-select">
+                        <mat-label>Supplier</mat-label>
+                        <mat-select [(ngModel)]="selectedSupplier[row.reservation.id]"
+                            [disabled]="!!row.problem || busy.has(row.reservation.id)">
+                            @for (s of vm.suppliers; track s.id) {
+                            <mat-option [value]="s.id">{{ s.name }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+
+                    <button mat-flat-button color="primary" type="button"
+                        [disabled]="!!row.problem || busy.has(row.reservation.id) || !selectedSupplier[row.reservation.id]"
+                        (click)="sendToSupplier(row, vm.suppliers)">
+                        <mat-icon>send</mat-icon>
+                        Send to supplier
+                    </button>
+                    }
+                </span>
+            </div>
+        </mat-card>
+        }
+    </div>
+    }
+</app-list-page>

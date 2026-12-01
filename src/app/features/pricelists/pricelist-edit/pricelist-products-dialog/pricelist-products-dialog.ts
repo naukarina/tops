@@ -20,11 +20,16 @@ import { MatMenuModule } from '@angular/material/menu';
 import { SearchableSelectComponent } from '../../../../shared/components/searchable-select/searchable-select';
 import { PricelistProduct } from '../../models/pricelist.model';
 import { Product } from '../../../products/models/product.model';
-import { Currency, CurrencyName } from '../../../../core/models/currency.model';
+import {
+  Currency,
+  convertFromBase,
+  convertToBase,
+} from '../../../../core/models/currency.model';
 
 export interface PricelistProductsDialogData {
   products: PricelistProduct[];
   currencyName: string;
+  baseCurrency: string; // the company's base currency: product prices and item costs are in it
   allProducts: Product[];
   allItems: any[];
   allCurrencies: Currency[];
@@ -91,7 +96,7 @@ export class PricelistProductsDialogComponent implements OnInit {
       const orig = this.getOriginalProductDetails(productId ?? '');
       if (orig) {
         productGroup.patchValue(
-          { displayName: orig.name, price: this.convertMurToSelectedCurrency(orig.price) },
+          { displayName: orig.name, price: this.convertFromBaseCurrency(orig.price) },
           { emitEvent: false },
         );
       }
@@ -217,26 +222,18 @@ export class PricelistProductsDialogComponent implements OnInit {
     return { name: product.name, price, totalCost, netProfit: price - totalCost };
   }
 
-  convertMurToSelectedCurrency(murAmount: number): number {
-    const targetCurrencyName = this.data.currencyName;
-    if (!targetCurrencyName || targetCurrencyName === CurrencyName.MUR) return murAmount;
-    const currencyObj = this.data.allCurrencies.find((c) => c.name === targetCurrencyName);
-    if (currencyObj && currencyObj.exchangeRate)
-      return Number((murAmount / currencyObj.exchangeRate).toFixed(2));
-    return murAmount;
+  /** Base-currency amount (product prices, item costs) in the pricelist's currency. */
+  convertFromBaseCurrency(amount: number): number {
+    return convertFromBase(amount, this.data.currencyName, this.data.baseCurrency, this.data.allCurrencies);
   }
 
-  convertSelectedCurrencyToMur(amount: number): number {
-    const sourceCurrencyName = this.data.currencyName;
-    if (!sourceCurrencyName || sourceCurrencyName === CurrencyName.MUR) return amount;
-    const currencyObj = this.data.allCurrencies.find((c) => c.name === sourceCurrencyName);
-    if (currencyObj && currencyObj.exchangeRate)
-      return Number((amount * currencyObj.exchangeRate).toFixed(2));
-    return amount;
+  /** Pricelist-currency amount in the company's base currency. */
+  convertToBaseCurrency(amount: number): number {
+    return convertToBase(amount, this.data.currencyName, this.data.baseCurrency, this.data.allCurrencies);
   }
 
-  getPricelistNetProfit(formPrice: number, originalMurCost: number): number {
-    return formPrice - this.convertMurToSelectedCurrency(originalMurCost);
+  getPricelistNetProfit(formPrice: number, originalBaseCost: number): number {
+    return formPrice - this.convertFromBaseCurrency(originalBaseCost);
   }
 
   getDisabledProductIds(currentIndex: number): string[] {

@@ -224,6 +224,11 @@
             </div>
 
         </form>
+
+        <!-- Sections added by extensions enabled for this company (saved product only) -->
+        @if (product) {
+        <app-product-extension-panels [product]="product" />
+        }
     </div>
 
     <div form-actions>

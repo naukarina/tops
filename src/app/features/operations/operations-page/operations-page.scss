@@ -1,0 +1,142 @@
+.page-header {
+  padding: 1.5rem 1.5rem 0.5rem;
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .hint {
+    margin: 0;
+    color: #5f6368;
+  }
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.5rem;
+}
+
+.date-field {
+  width: 160px;
+}
+
+.type-field,
+.planner-field {
+  width: 170px;
+}
+
+.search-field {
+  width: 260px;
+}
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 1.5rem 0.75rem;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #e8eaf6;
+}
+
+.bulk-count {
+  font-weight: 500;
+  margin-right: 8px;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2rem 1.5rem;
+  color: #5f6368;
+}
+
+.table-wrap {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.ops-table {
+  width: 100%;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.pending {
+  font-size: 12px;
+  color: #e65100;
+}
+
+.planner {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #eceff1;
+  color: #37474f;
+}
+
+.planner-unassigned {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.planner-self {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
+.planner-supplier {
+  background: #f3e5f5;
+  color: #4a148c;
+}
+
+.selected-row td {
+  background: #f5f7ff;
+}
+
+.cancelled-row td {
+  color: #9e9e9e;
+  text-decoration: line-through;
+}
+
+.actions-cell {
+  text-align: right;
+  width: 48px;
+}
+
+// Rendered inside the mat-menu overlay, outside this component's view.
+::ng-deep .menu-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+  padding: 6px 0;
+}
+
+::ng-deep .menu-reason {
+  font-size: 12px;
+  white-space: normal;
+}
+
+.footer {
+  margin: 0;
+  padding: 0.5rem 1.5rem 1rem;
+  color: #5f6368;
+  font-size: 13px;
+}

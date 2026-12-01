@@ -4,11 +4,13 @@ import { IImportStrategy, CsvRow } from '../import-strategy.interface';
 import { Partner, PartnerType } from '../../../features/partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
 import { CurrencyName } from '../../../core/models/currency.model';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 
 @Injectable({ providedIn: 'root' })
 export class TourOperatorImportStrategy implements IImportStrategy<Partner> {
   name = 'Tour Operator Partners (from partners.csv)';
   service = inject(PartnerService);
+  private companySettings = inject(CompanySettingsService);
 
   mapRow(row: CsvRow): Partial<Partner> | null {
     const name = row['name']?.trim();
@@ -23,10 +25,10 @@ export class TourOperatorImportStrategy implements IImportStrategy<Partner> {
     if (currencyStr && CurrencyName[currencyStr as keyof typeof CurrencyName]) {
       currencyName = CurrencyName[currencyStr as keyof typeof CurrencyName];
     } else {
+      currencyName = this.companySettings.baseCurrency; // Default if invalid or missing
       console.warn(
-        `Invalid or missing currency '${row['currency']}' for partner '${name}', defaulting to MUR.`,
+        `Invalid or missing currency '${row['currency']}' for partner '${name}', defaulting to ${currencyName}.`,
       );
-      currencyName = CurrencyName.MUR; // Default if invalid or missing
     }
 
     // --- Get all optional trimmed values ---

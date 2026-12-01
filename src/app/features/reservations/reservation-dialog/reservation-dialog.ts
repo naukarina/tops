@@ -19,6 +19,7 @@ import { Product } from '../../products/models/product.model';
 import { ProductService } from '../../products/services/product.service';
 import { PricelistService } from '../../pricelists/services/pricelist.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 import { Pricelist } from '../../pricelists/models/pricelist.model';
 import { Currency } from '../../../core/models/currency.model';
 import {
@@ -66,6 +67,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
   private productService = inject(ProductService);
   private pricelistService = inject(PricelistService);
   private currencyService = inject(CurrencyService);
+  private companySettings = inject(CompanySettingsService);
 
   form!: FormGroup;
   type: ReservationType;
@@ -231,6 +233,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
             tourOperatorId: this.data.tourOperatorId,
             date: this.form.get('date')!.value,
             currencyName: this.data.currencyName,
+            baseCurrency: this.companySettings.baseCurrency,
             pricelists: this.pricelists,
             products: this.allProducts,
             currencies: this.currencies,

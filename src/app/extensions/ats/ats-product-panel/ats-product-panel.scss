@@ -1,0 +1,38 @@
+.ats-panel {
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+}
+
+.panel-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+
+  h4 {
+    margin: 0;
+  }
+
+  .hint {
+    color: #5f6368;
+    font-size: 13px;
+  }
+}
+
+.panel-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pairing-select {
+  min-width: 320px;
+}
+
+.empty {
+  margin: 0;
+  color: #5f6368;
+}

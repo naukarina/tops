@@ -17,6 +17,7 @@ import { SalesOrder, SalesOrderCategory, SalesOrderStatus } from '../../models/s
 import { SalesOrderService } from '../../services/sales-order.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CurrencyName } from '../../../../core/models/currency.model';
+import { CompanySettingsService } from '../../../../core/services/company-settings.service';
 import { Timestamp } from '@angular/fire/firestore';
 
 // Material Imports
@@ -48,10 +49,15 @@ import { GuestService } from '@features/guests/services/guest.service';
 // --- Reservations ---
 import {
   Reservation,
+  ReservationStatus,
   ReservationType,
   RESERVATION_TYPE_LABELS,
 } from '../../../reservations/models/reservation.model';
-import { ReservationService } from '../../../reservations/services/reservation.service';
+import {
+  ReservationSaveOutcome,
+  ReservationService,
+} from '../../../reservations/services/reservation.service';
+import { isBillable, withPendingChange } from '../../../reservations/utils/reservation-change.util';
 import { ReservationTableComponent } from '../../../reservations/reservation-table/reservation-table';
 import {
   ReservationDialogComponent,
@@ -116,6 +122,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   private reservationService = inject(ReservationService);
   private dialog = inject(MatDialog);
   private notificationService = inject(NotificationService);
+  private companySettings = inject(CompanySettingsService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
@@ -137,7 +144,9 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
 
   // --- Reservations ---
   reservations: Reservation[] = [];
-  private deletedReservationIds = new Set<string>();
+  // Reservations as last loaded from Firestore (confirmed values), by id.
+  private originalReservations = new Map<string, Reservation>();
+  private cancelledReservationIds = new Set<string>();
   ReservationType = ReservationType;
   readonly reservationTypeButtons: { type: ReservationType; label: string }[] = [
     { type: ReservationType.ARRIVAL, label: RESERVATION_TYPE_LABELS[ReservationType.ARRIVAL] },
@@ -366,7 +375,14 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       this.salesOrderForm.patchValue(formData);
 
       // --- Load this order's reservations ---
-      this.reservations = (await firstValueFrom(this.reservationService.getBySalesOrder(id))) ?? [];
+      const loaded = (await firstValueFrom(this.reservationService.getBySalesOrder(id))) ?? [];
+      this.originalReservations = new Map(loaded.map((r) => [r.id, r]));
+      // Show proposed values for pending updates; the table flags them.
+      this.reservations = loaded.map((r) => ({
+        ...withPendingChange(r),
+        status: r.status,
+        pendingChange: r.pendingChange,
+      }));
       this.recomputeOrderTotal();
     } else {
       this.notificationService.showError('Sales Order not found!');
@@ -409,7 +425,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     const dialogData: ReservationDialogData = {
       type,
       tourOperatorId: ctx.tourOperatorId,
-      currencyName: (ctx.currencyName ?? CurrencyName.MUR) as CurrencyName,
+      currencyName: (ctx.currencyName ?? this.companySettings.baseCurrency) as CurrencyName,
       guestId: ctx.guestId,
       guestName: ctx.guestName,
       defaultDate: defaultDate ?? null,
@@ -426,8 +442,12 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     ref
       .afterClosed()
       .pipe(first())
-      .subscribe((result: Reservation | undefined) => {
-        if (!result) return;
+      .subscribe((dialogResult: Reservation | undefined) => {
+        if (!dialogResult) return;
+        // Status and pending change are decided on save, not in the dialog.
+        const result: Reservation = existing
+          ? { ...dialogResult, status: existing.status, pendingChange: existing.pendingChange }
+          : dialogResult;
         if (existing) {
           const idx = this.reservations.indexOf(existing);
           if (idx > -1) this.reservations[idx] = result;
@@ -440,16 +460,22 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       });
   }
 
+  /**
+   * Unsaved reservations are simply dropped. Saved ones are never deleted:
+   * they are cancelled on save (or a cancellation is requested if late).
+   */
   removeReservation(reservation: Reservation): void {
     if (reservation.id) {
-      this.deletedReservationIds.add(reservation.id);
+      this.cancelledReservationIds.add(reservation.id);
     }
     this.reservations = this.reservations.filter((r) => r !== reservation);
     this.recomputeOrderTotal();
   }
 
   private recomputeOrderTotal(): void {
-    const total = this.reservations.reduce((sum, r) => sum + (r.totalPrice || 0), 0);
+    const total = this.reservations
+      .filter(isBillable)
+      .reduce((sum, r) => sum + (r.totalPrice || 0), 0);
     this.soFormControls.totalPrice.setValue(Number(total.toFixed(2)), { emitEvent: false });
   }
 
@@ -535,10 +561,15 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       }
 
       // --- Step 4: Persist reservations against this sales order ---
-      await this.persistReservations(salesOrderId, soPayload);
+      const pendingCount = await this.persistReservations(salesOrderId, soPayload);
 
+      const saved = this.isEditMode
+        ? 'Sales Order updated successfully!'
+        : 'Sales Order created successfully!';
       this.notificationService.showSuccess(
-        this.isEditMode ? 'Sales Order updated successfully!' : 'Sales Order created successfully!',
+        pendingCount > 0
+          ? `${saved} ${pendingCount} reservation change(s) are waiting for confirmation.`
+          : saved,
       );
       this.router.navigate(['/sales-orders']);
     } catch (error: any) {
@@ -547,12 +578,19 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Adds/updates the in-memory reservations and deletes any removed ones. */
+  /**
+   * Saves the in-memory reservations and cancels removed ones. Late changes
+   * become pending requests instead of being applied.
+   * Returns how many changes are waiting for confirmation.
+   */
   private async persistReservations(
     salesOrderId: string,
     soPayload: Partial<SalesOrder>,
-  ): Promise<void> {
+  ): Promise<number> {
+    const outcomes: ReservationSaveOutcome[] = [];
+
     for (const reservation of this.reservations) {
+      if (reservation.status === ReservationStatus.CANCELLED) continue;
       // Re-stamp with the latest order context in case guest/currency changed.
       const stamped: Reservation = {
         ...reservation,
@@ -563,17 +601,20 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
         currencyName: (soPayload.currencyName ?? reservation.currencyName) as CurrencyName,
       };
 
-      if (reservation.id) {
-        const { id, ...rest } = stamped;
-        await this.reservationService.update(reservation.id, rest);
-      } else {
-        await this.reservationService.add(stamped);
-      }
+      const original = reservation.id
+        ? (this.originalReservations.get(reservation.id) ?? null)
+        : null;
+      outcomes.push(await this.reservationService.saveReservation(original, stamped));
     }
 
-    for (const deletedId of this.deletedReservationIds) {
-      await this.reservationService.delete(deletedId);
+    for (const cancelledId of this.cancelledReservationIds) {
+      const original = this.originalReservations.get(cancelledId);
+      if (original) {
+        outcomes.push(await this.reservationService.cancelReservation(original));
+      }
     }
-    this.deletedReservationIds.clear();
+    this.cancelledReservationIds.clear();
+
+    return outcomes.filter((o) => o === 'PENDING').length;
   }
 }

@@ -96,14 +96,14 @@
                         <thead class="border-bottom text-muted">
                             <tr>
                                 <th class="text-start ps-3 fw-semibold">Metric Type</th>
-                                <th class="text-center fw-semibold">Original (MUR)</th>
+                                <th class="text-center fw-semibold">Original ({{ data.baseCurrency }})</th>
                                 <th class="text-center fw-semibold">
                                     Converted ({{ data.currencyName }})
                                 </th>
                                 <th class="text-center fw-semibold">
                                     Pricelist ({{ data.currencyName }})
                                 </th>
-                                <th class="text-center pe-3 fw-semibold">Pricelist (MUR)</th>
+                                <th class="text-center pe-3 fw-semibold">Pricelist ({{ data.baseCurrency }})</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -111,23 +111,23 @@
                                 <td class="text-start ps-3 text-dark">Price</td>
                                 <td class="text-center">{{ orig.price | number: '1.2-2' }}</td>
                                 <td class="text-center">
-                                    {{ convertMurToSelectedCurrency(orig.price) | number: '1.2-2' }}
+                                    {{ convertFromBaseCurrency(orig.price) | number: '1.2-2' }}
                                 </td>
                                 <td class="text-center">
                                     {{ productCtrl.value.price | number: '1.2-2' }}
                                 </td>
                                 <td class="text-center pe-3">
-                                    {{ convertSelectedCurrencyToMur(productCtrl.value.price) | number: '1.2-2' }}
+                                    {{ convertToBaseCurrency(productCtrl.value.price) | number: '1.2-2' }}
                                 </td>
                             </tr>
                             <tr class="border-bottom">
                                 <td class="text-start ps-3 text-dark">Cost Breakdown</td>
                                 <td class="text-center">{{ orig.totalCost | number: '1.2-2' }}</td>
                                 <td class="text-center">
-                                    {{ convertMurToSelectedCurrency(orig.totalCost) | number: '1.2-2' }}
+                                    {{ convertFromBaseCurrency(orig.totalCost) | number: '1.2-2' }}
                                 </td>
                                 <td class="text-center">
-                                    {{ convertMurToSelectedCurrency(orig.totalCost) | number: '1.2-2' }}
+                                    {{ convertFromBaseCurrency(orig.totalCost) | number: '1.2-2' }}
                                 </td>
                                 <td class="text-center pe-3">
                                     {{ orig.totalCost | number: '1.2-2' }}
@@ -147,11 +147,11 @@
                                 </td>
                                 <td class="text-center" [ngClass]="{
                               'text-success fw-bold':
-                                convertMurToSelectedCurrency(orig.netProfit) >= 0,
+                                convertFromBaseCurrency(orig.netProfit) >= 0,
                               'text-danger fw-bold':
-                                convertMurToSelectedCurrency(orig.netProfit) < 0,
+                                convertFromBaseCurrency(orig.netProfit) < 0,
                             }">
-                                    {{ convertMurToSelectedCurrency(orig.netProfit) | number: '1.2-2' }}
+                                    {{ convertFromBaseCurrency(orig.netProfit) | number: '1.2-2' }}
                                 </td>
                                 <td class="text-center" [ngClass]="{
                               'text-success fw-bold':
@@ -166,12 +166,12 @@
                                 </td>
                                 <td class="text-center pe-3" [ngClass]="{
                               'text-success fw-bold':
-                                convertSelectedCurrencyToMur(getPricelistNetProfit(productCtrl.value.price, orig.totalCost)) >= 0,
+                                convertToBaseCurrency(getPricelistNetProfit(productCtrl.value.price, orig.totalCost)) >= 0,
                               'text-danger fw-bold':
-                                convertSelectedCurrencyToMur(getPricelistNetProfit(productCtrl.value.price, orig.totalCost)) < 0,
+                                convertToBaseCurrency(getPricelistNetProfit(productCtrl.value.price, orig.totalCost)) < 0,
                             }">
                                     {{
-                                    convertSelectedCurrencyToMur(getPricelistNetProfit(productCtrl.value.price, orig.totalCost))
+                                    convertToBaseCurrency(getPricelistNetProfit(productCtrl.value.price, orig.totalCost))
                                     | number: '1.2-2'
                                     }}
                                 </td>

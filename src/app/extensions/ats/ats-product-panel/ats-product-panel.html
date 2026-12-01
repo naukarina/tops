@@ -1,0 +1,35 @@
+<div class="ats-panel">
+    <div class="panel-header">
+        <h4>ATS pairing</h4>
+        <span class="hint">Only reservations of a paired product can be sent to ATS for planning.</span>
+    </div>
+
+    @if (catalog$ | async; as catalog) {
+    @if (catalog.length === 0) {
+    <p class="empty">
+        The ATS catalog is empty.
+        <a routerLink="/ext/ats/catalog">Import ATS products</a> first.
+    </p>
+    } @else {
+    <div class="panel-body">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pairing-select">
+            <mat-label>ATS product</mat-label>
+            <mat-select [(ngModel)]="selectedId">
+                <mat-option [value]="null">Not paired</mat-option>
+                @for (item of catalog; track item.id) {
+                <mat-option [value]="item.id">
+                    {{ item.name }}@if (item.code) { ({{ item.code }}) }
+                </mat-option>
+                }
+            </mat-select>
+        </mat-form-field>
+
+        <button mat-stroked-button color="primary" type="button" [disabled]="saving || selectedId === savedId"
+            (click)="save(catalog)">
+            <mat-icon>link</mat-icon>
+            Save pairing
+        </button>
+    </div>
+    }
+    }
+</div>

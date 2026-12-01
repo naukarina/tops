@@ -21,6 +21,7 @@ import { ProductService } from '../services/product.service';
 import { Product } from '../models/product.model';
 import { ItemService } from '@features/items';
 import { ItemCategory, UnitType, TransferType } from '../../items/models/item.model';
+import { ProductExtensionPanelsComponent } from '../../../core/extension-points/product-extension-panels';
 
 @Component({
   selector: 'app-product-edit',
@@ -40,6 +41,7 @@ import { ItemCategory, UnitType, TransferType } from '../../items/models/item.mo
     MatTooltipModule,
     EditPageComponent,
     SearchableSelectComponent,
+    ProductExtensionPanelsComponent,
   ],
   templateUrl: './product-edit.html',
   styleUrls: ['./product-edit.scss'],
@@ -48,6 +50,7 @@ export class ProductEditComponent implements OnInit {
   productForm!: FormGroup;
   isEditMode = false;
   productId: string | null = null;
+  product: Product | null = null; // as saved, for extension panels
 
   // Data Observables
   items$: Observable<any[]>;
@@ -118,6 +121,11 @@ export class ProductEditComponent implements OnInit {
       this.isEditMode = true;
       this.productService.get(this.productId).subscribe((product) => {
         if (product) {
+          // Later emissions (e.g. an extension panel saving its data) must not
+          // overwrite unsaved edits in the form.
+          const firstLoad = !this.product;
+          this.product = product;
+          if (!firstLoad) return;
           this.patchForm(product);
         }
       });

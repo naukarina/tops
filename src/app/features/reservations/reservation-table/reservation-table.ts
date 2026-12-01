@@ -4,10 +4,21 @@ import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
+  RESERVATION_STATUS_LABELS,
   RESERVATION_TYPE_LABELS,
   Reservation,
+  ReservationChangeType,
+  ReservationStatus,
   ReservationType,
 } from '../models/reservation.model';
+import { hasPendingChange, isBillable } from '../utils/reservation-change.util';
+import { plannedByLabel } from '../utils/reservation-fulfillment.util';
+
+const PENDING_LABELS: Record<ReservationChangeType, string> = {
+  [ReservationChangeType.CREATE]: 'Awaiting confirmation',
+  [ReservationChangeType.UPDATE]: 'Change awaiting confirmation',
+  [ReservationChangeType.CANCEL]: 'Cancellation awaiting confirmation',
+};
 
 @Component({
   selector: 'app-reservation-table',
@@ -23,7 +34,7 @@ export class ReservationTableComponent {
   @Output() edit = new EventEmitter<Reservation>();
   @Output() remove = new EventEmitter<Reservation>();
 
-  readonly displayedColumns = ['date', 'details', 'qty', 'price', 'actions'];
+  readonly displayedColumns = ['date', 'details', 'status', 'qty', 'price', 'actions'];
   readonly ReservationType = ReservationType;
 
   get label(): string {
@@ -31,7 +42,30 @@ export class ReservationTableComponent {
   }
 
   get subtotal(): number {
-    return this.reservations.reduce((sum, r) => sum + (r.totalPrice || 0), 0);
+    return this.reservations.filter(isBillable).reduce((sum, r) => sum + (r.totalPrice || 0), 0);
+  }
+
+  /** Unsaved reservations have no status yet; legacy ones without status count as confirmed. */
+  statusLabel(r: Reservation): string {
+    if (!r.id) return 'New';
+    return RESERVATION_STATUS_LABELS[r.status ?? ReservationStatus.CONFIRMED];
+  }
+
+  pendingLabel(r: Reservation): string | null {
+    return hasPendingChange(r) ? PENDING_LABELS[r.pendingChange!.type] : null;
+  }
+
+  /** Who plans it, for saved reservations. */
+  plannedBy(r: Reservation): string | null {
+    return r.id ? plannedByLabel(r) : null;
+  }
+
+  isCancelled(r: Reservation): boolean {
+    return r.status === ReservationStatus.CANCELLED;
+  }
+
+  canRemove(r: Reservation): boolean {
+    return !this.isCancelled(r) && r.pendingChange?.type !== ReservationChangeType.CANCEL;
   }
 
   details(r: Reservation): string {

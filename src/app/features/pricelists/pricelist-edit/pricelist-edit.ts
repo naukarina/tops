@@ -28,6 +28,7 @@ import { PartnerService } from '../../partners/services/partner.service';
 import { ProductService } from '../../products/services/product.service';
 import { ItemService } from '../../items/services/item.service';
 import { CurrencyService } from '../../../core/services/currency.service';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 import { Product } from '../../products/models/product.model';
 import { Currency, CurrencyName } from '../../../core/models/currency.model';
 import { PricelistProductsDialogComponent } from './pricelist-products-dialog/pricelist-products-dialog';
@@ -61,6 +62,7 @@ export class PricelistEditComponent implements OnInit {
   private productService = inject(ProductService);
   private itemService = inject(ItemService);
   private currencyService = inject(CurrencyService);
+  private companySettings = inject(CompanySettingsService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -300,6 +302,7 @@ export class PricelistEditComponent implements OnInit {
       data: {
         products: currentProducts,
         currencyName: currencyName,
+        baseCurrency: this.companySettings.baseCurrency,
         allProducts: this.allProducts,
         allItems: this.allItems,
         allCurrencies: this.allCurrencies,

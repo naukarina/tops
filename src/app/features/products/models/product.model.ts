@@ -24,4 +24,16 @@ export interface Product extends BaseDocument {
   salesRepCommission?: number; // percentage
   toCommission?: number; // percentage
   creditCardCommission?: number; // percentage
+
+  // Every create/change/cancel needs supplier confirmation, whatever the date
+  // (e.g. executive/premium transfers). Also overrides auto-accept roles.
+  alwaysRequiresConfirmation?: boolean;
+
+  // Who plans new reservations of this product, so they skip the dispatch page.
+  // Unset = UNASSIGNED (someone decides on the dispatch page).
+  defaultFulfillment?: {
+    mode: 'SELF' | 'SUPPLIER';
+    supplierId?: string | null;
+    supplierName?: string | null;
+  };
 }

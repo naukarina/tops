@@ -18,7 +18,8 @@ import { PartnerService } from '../../partners/services/partner.service';
 import { ProductService } from '../../products/services/product.service';
 import { ItemService } from '../../items/services/item.service';
 import { CurrencyService } from '../../../core/services/currency.service';
-import { CurrencyName } from '../../../core/models/currency.model';
+import { convertFromBase } from '../../../core/models/currency.model';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 
 // Extended interface to hold our calculated fields for the table
 export interface PricelistWithDetails extends Pricelist {
@@ -40,6 +41,7 @@ export class PricelistListComponent {
   private productService = inject(ProductService);
   private itemService = inject(ItemService);
   private currencyService = inject(CurrencyService);
+  private companySettings = inject(CompanySettingsService);
   private notificationService = inject(NotificationService);
   private datePipe = inject(DatePipe);
 
@@ -150,8 +152,8 @@ export class PricelistListComponent {
         const toStr = this.datePipe.transform(dateTo, 'yyyy-MM-dd') || 'end';
 
         // 1. Updated Headers to include the cost analysis fields
-        let csvContent =
-          'productId,displayName,price,originalPriceMUR,originalTotalCostMUR,originalNetProfitMUR,convertedCost,pricelistNetProfit\n';
+        const base = this.companySettings.baseCurrency;
+        let csvContent = `productId,displayName,price,originalPrice${base},originalTotalCost${base},originalNetProfit${base},convertedCost,pricelistNetProfit\n`;
 
         if (period.pricelistProducts) {
           period.pricelistProducts.forEach((product) => {
@@ -175,9 +177,10 @@ export class PricelistListComponent {
               origPrice = orig.price;
               origTotalCost = orig.totalCost;
               origNetProfit = orig.netProfit;
-              convertedCost = this.convertMurToSelectedCurrency(
+              convertedCost = convertFromBase(
                 orig.totalCost,
                 pricelist.currencyName,
+                base,
                 allCurrencies,
               );
               plNetProfit = product.price - convertedCost;
@@ -242,17 +245,5 @@ export class PricelistListComponent {
     const totalCost = itemsCost + totalCommissions;
 
     return { price, totalCost, netProfit: price - totalCost };
-  }
-
-  private convertMurToSelectedCurrency(
-    murAmount: number,
-    targetCurrencyName: string,
-    allCurrencies: any[],
-  ): number {
-    if (!targetCurrencyName || targetCurrencyName === CurrencyName.MUR) return murAmount;
-    const currencyObj = allCurrencies.find((c) => c.name === targetCurrencyName);
-    if (currencyObj && currencyObj.exchangeRate)
-      return Number((murAmount / currencyObj.exchangeRate).toFixed(2));
-    return murAmount;
   }
 }

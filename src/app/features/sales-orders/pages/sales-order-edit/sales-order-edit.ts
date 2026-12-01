@@ -18,6 +18,9 @@ import { SalesOrderService } from '../../services/sales-order.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CurrencyName } from '../../../../core/models/currency.model';
 import { CompanySettingsService } from '../../../../core/services/company-settings.service';
+import { BatchWriteOp } from '../../../../core/services/base.service';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { HasAccessDirective } from '../../../../shared/directives/has-access.directive';
 import { Timestamp } from '@angular/fire/firestore';
 
 // Material Imports
@@ -110,6 +113,8 @@ export interface SalesOrderForm {
     MatDialogModule,
     GuestFormComponent, // <-- ADD NEW COMPONENT
     ReservationTableComponent,
+    MatTooltipModule,
+    HasAccessDirective,
   ],
   templateUrl: './sales-order-edit.html',
   styleUrl: './sales-order-edit.scss',
@@ -141,6 +146,11 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
 
   // UI state
   showGuestInfo = true;
+
+  // --- Order lifecycle ---
+  order: SalesOrder | null = null; // as last loaded (edit mode)
+  private hasLocalReservationChanges = false;
+  busy = false;
 
   // --- Reservations ---
   reservations: Reservation[] = [];
@@ -349,6 +359,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     ]);
 
     if (soData) {
+      this.order = soData;
       const formData: any = {
         ...soData,
         guestMode: soData.guestId ? 'existing' : 'new',
@@ -384,6 +395,9 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
         pendingChange: r.pendingChange,
       }));
       this.recomputeOrderTotal();
+      this.hasLocalReservationChanges = false;
+      this.salesOrderForm.markAsPristine();
+      if (this.isLocked) this.salesOrderForm.disable({ emitEvent: false });
     } else {
       this.notificationService.showError('Sales Order not found!');
       this.router.navigate(['/sales-orders']);
@@ -456,8 +470,98 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
           this.reservations.push(result);
         }
         this.reservations = [...this.reservations];
+        this.hasLocalReservationChanges = true;
         this.recomputeOrderTotal();
       });
+  }
+
+  // --- Order lifecycle: finalize, reopen, cancel ---
+
+  /** Finalized or cancelled orders (or ones being cancelled) are read-only. */
+  get isLocked(): boolean {
+    const o = this.order;
+    return (
+      !!o &&
+      (o.status === SalesOrderStatus.FINALIZED ||
+        o.status === SalesOrderStatus.CANCELLED ||
+        !!o.cancellation)
+    );
+  }
+
+  get hasUnsavedChanges(): boolean {
+    return this.salesOrderForm.dirty || this.hasLocalReservationChanges;
+  }
+
+  get statusLabel(): string | null {
+    const o = this.order;
+    if (!o) return null;
+    if (o.cancellation && o.status !== SalesOrderStatus.CANCELLED) {
+      return 'Cancellation pending: some reservation cancellations wait for confirmation';
+    }
+    if (o.status === SalesOrderStatus.FINALIZED) {
+      const by = o.finalizedByName ? ` by ${o.finalizedByName}` : '';
+      return `Finalized${by}: ready for invoicing. Reopen it to make changes.`;
+    }
+    if (o.status === SalesOrderStatus.CANCELLED) return 'Cancelled';
+    return null;
+  }
+
+  /** Why Finalize is not possible right now, or null when it is. */
+  get finalizeProblem(): string | null {
+    if (!this.order) return 'Save the order first';
+    if (this.hasUnsavedChanges) return 'Save your changes first';
+    return this.salesOrderService.finalizeProblem(
+      this.order,
+      Array.from(this.originalReservations.values()),
+    );
+  }
+
+  async finalizeOrder(): Promise<void> {
+    if (!this.order || this.finalizeProblem) return;
+    if (!confirm('Finalize this sales order? It becomes read-only and ready for invoicing.')) return;
+    await this.runLifecycle(async () => {
+      await this.salesOrderService.finalize(this.order!);
+      this.notificationService.showSuccess('Sales order finalized.');
+    });
+  }
+
+  async reopenOrder(): Promise<void> {
+    if (!this.order) return;
+    if (!confirm('Reopen this sales order so it can be changed again?')) return;
+    await this.runLifecycle(async () => {
+      await this.salesOrderService.reopen(this.order!);
+      this.notificationService.showSuccess('Sales order reopened.');
+    });
+  }
+
+  async cancelOrder(): Promise<void> {
+    if (!this.order) return;
+    if (this.hasUnsavedChanges && !confirm('Your unsaved changes will be lost. Continue?')) return;
+    if (!confirm('Cancel this sales order and all its reservations?')) return;
+    await this.runLifecycle(async () => {
+      const result = await this.salesOrderService.cancelSalesOrder(this.order!);
+      this.notificationService.showSuccess(
+        result.orderCancelled
+          ? 'Sales order cancelled.'
+          : `Cancellation requested: ${result.pending} reservation cancellation(s) wait for confirmation.`,
+      );
+    });
+  }
+
+  /** Runs a status change, then reloads the page so the form reflects the new state. */
+  private async runLifecycle(work: () => Promise<void>): Promise<void> {
+    this.busy = true;
+    try {
+      await work();
+      const id = this.order!.id;
+      await this.router.navigateByUrl('/sales-orders', { skipLocationChange: true });
+      await this.router.navigate(['/sales-orders', 'edit', id]);
+    } catch (error: any) {
+      console.error('Sales order status change failed:', error);
+      this.notificationService.showError(error?.message || 'The change failed.');
+    } finally {
+      this.busy = false;
+    }
   }
 
   /**
@@ -468,6 +572,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     if (reservation.id) {
       this.cancelledReservationIds.add(reservation.id);
     }
+    this.hasLocalReservationChanges = true;
     this.reservations = this.reservations.filter((r) => r !== reservation);
     this.recomputeOrderTotal();
   }
@@ -485,9 +590,16 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.isLocked) {
+      this.notificationService.showError('This sales order is finalized or cancelled and cannot be changed.');
+      return;
+    }
+
     const formValue = this.salesOrderForm.getRawValue();
     let guestIdToSave: string | undefined = formValue.guestId || undefined;
     let newGuestPayload: Partial<Guest> | null = null;
+    // Guest, sales order and reservations are written in one batch: all or nothing.
+    const ops: BatchWriteOp[] = [];
 
     try {
       // --- Step 1: Create new guest if needed ---
@@ -503,8 +615,9 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
         // --- UPDATED: Use utility to prepare payload ---
         newGuestPayload = prepareGuestPayload(newGuestFormValue);
 
-        const newGuestRef = await this.guestService.add(newGuestPayload as Guest);
-        guestIdToSave = newGuestRef.id;
+        const guestOp = this.guestService.createOp(newGuestPayload as Guest);
+        ops.push(guestOp);
+        guestIdToSave = guestOp.ref.id;
       }
 
       // --- Step 2: Build Sales Order Payload ---
@@ -547,21 +660,28 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       // Total is derived from reservations (disabled control; included via getRawValue).
       soPayload.totalPrice = formValue.totalPrice ?? 0;
 
-      // --- Step 3: Save Sales Order ---
+      // --- Step 3: Sales Order (new ones get their id now, so reservations can point to it) ---
       let salesOrderId: string;
       if (this.isEditMode && this.soId) {
-        await this.salesOrderService.update(this.soId, soPayload as SalesOrder);
+        ops.push(this.salesOrderService.updateOp(this.soId, soPayload));
         salesOrderId = this.soId;
       } else {
         soPayload.status = SalesOrderStatus.DRAFT;
         soPayload.category = SalesOrderCategory.RESERVATIONS;
         soPayload.orderNumber = -1; // Placeholder for cloud function
-        const newRef = await this.salesOrderService.add(soPayload as SalesOrder);
-        salesOrderId = newRef.id;
+        const soOp = this.salesOrderService.createOp(soPayload);
+        ops.push(soOp);
+        salesOrderId = soOp.ref.id;
       }
 
-      // --- Step 4: Persist reservations against this sales order ---
-      const pendingCount = await this.persistReservations(salesOrderId, soPayload);
+      // --- Step 4: Reservations of this sales order ---
+      const reservationWrites = await this.prepareReservationWrites(salesOrderId, soPayload);
+      ops.push(...reservationWrites.ops);
+      const pendingCount = reservationWrites.pendingCount;
+
+      // --- Step 5: Write everything at once ---
+      await this.salesOrderService.commitBatch(ops);
+      this.cancelledReservationIds.clear();
 
       const saved = this.isEditMode
         ? 'Sales Order updated successfully!'
@@ -579,15 +699,16 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Saves the in-memory reservations and cancels removed ones. Late changes
-   * become pending requests instead of being applied.
-   * Returns how many changes are waiting for confirmation.
+   * The writes for the in-memory reservations and the removed ones (cancelled,
+   * never deleted). Late changes become pending requests instead of being
+   * applied. Nothing is written here; onSubmit commits everything in one batch.
    */
-  private async persistReservations(
+  private async prepareReservationWrites(
     salesOrderId: string,
     soPayload: Partial<SalesOrder>,
-  ): Promise<number> {
+  ): Promise<{ ops: BatchWriteOp[]; pendingCount: number }> {
     const outcomes: ReservationSaveOutcome[] = [];
+    const ops: BatchWriteOp[] = [];
 
     for (const reservation of this.reservations) {
       if (reservation.status === ReservationStatus.CANCELLED) continue;
@@ -604,17 +725,20 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       const original = reservation.id
         ? (this.originalReservations.get(reservation.id) ?? null)
         : null;
-      outcomes.push(await this.reservationService.saveReservation(original, stamped));
+      const prepared = await this.reservationService.prepareSave(original, stamped);
+      outcomes.push(prepared.outcome);
+      ops.push(...prepared.ops);
     }
 
     for (const cancelledId of this.cancelledReservationIds) {
       const original = this.originalReservations.get(cancelledId);
       if (original) {
-        outcomes.push(await this.reservationService.cancelReservation(original));
+        const prepared = await this.reservationService.prepareCancel(original);
+        outcomes.push(prepared.outcome);
+        ops.push(...prepared.ops);
       }
     }
-    this.cancelledReservationIds.clear();
 
-    return outcomes.filter((o) => o === 'PENDING').length;
+    return { ops, pendingCount: outcomes.filter((o) => o === 'PENDING').length };
   }
 }

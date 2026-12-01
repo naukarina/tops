@@ -1,5 +1,11 @@
 <app-edit-page [title]="isEditMode ? 'Edit Sales Order' : 'Create Sales Order'">
     <div form-fields>
+        @if (statusLabel) {
+        <div class="status-banner" [class.status-cancelled]="order?.status === 'CANCELLED' || order?.cancellation">
+            <mat-icon>{{ order?.status === 'FINALIZED' ? 'lock' : 'block' }}</mat-icon>
+            <span>{{ statusLabel }}</span>
+        </div>
+        }
         <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()">
             <div class="form-row">
                 <app-searchable-select label="Paid by" formControlName="partnerId" [options]="partners$"
@@ -51,7 +57,7 @@
             }
             <div class="reservation-actions">
                 @for (btn of reservationTypeButtons; track btn.type) {
-                <button mat-stroked-button type="button" [disabled]="!canAddReservations"
+                <button mat-stroked-button type="button" [disabled]="!canAddReservations || isLocked"
                     (click)="openReservationDialog(btn.type)">
                     <mat-icon>add</mat-icon>
                     <span>{{ btn.label }}</span>
@@ -60,7 +66,7 @@
             </div>
 
             @for (btn of reservationTypeButtons; track btn.type) {
-            <app-reservation-table [type]="btn.type" [reservations]="reservationsByType(btn.type)"
+            <app-reservation-table [type]="btn.type" [reservations]="reservationsByType(btn.type)" [readonly]="isLocked"
                 (edit)="openReservationDialog(btn.type, $event)" (remove)="removeReservation($event)">
             </app-reservation-table>
             }
@@ -88,14 +94,44 @@
             </mat-form-field>
         </form>
     </div>
-    <div form-actions>
-        <button mat-stroked-button color="warn" type="button" routerLink="/sales-orders" class="me-2">
-            <mat-icon>cancel</mat-icon>
-            <span>Cancel</span>
+    <div form-actions class="order-actions">
+        <button mat-stroked-button type="button" routerLink="/sales-orders">
+            <mat-icon>arrow_back</mat-icon>
+            <span>Back</span>
         </button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="!salesOrderForm.valid" (click)="onSubmit()">
+
+        @if (order && !isLocked) {
+        <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="cancelOrder()"
+            *appHasAccess="['sales-orders', 'admin']">
+            <mat-icon>cancel</mat-icon>
+            <span>Cancel order</span>
+        </button>
+        }
+
+        @if (order?.status === 'DRAFT' && !isLocked) {
+        <span [matTooltip]="finalizeProblem ?? ''" [matTooltipDisabled]="!finalizeProblem">
+            <button mat-stroked-button color="primary" type="button" [disabled]="!!finalizeProblem || busy"
+                (click)="finalizeOrder()">
+                <mat-icon>task_alt</mat-icon>
+                <span>Finalize</span>
+            </button>
+        </span>
+        }
+
+        @if (order?.status === 'FINALIZED') {
+        <button mat-stroked-button type="button" [disabled]="busy" (click)="reopenOrder()"
+            *appHasAccess="['sales-orders', 'admin']">
+            <mat-icon>lock_open</mat-icon>
+            <span>Reopen</span>
+        </button>
+        }
+
+        @if (!isLocked) {
+        <button mat-flat-button color="primary" type="submit" [disabled]="!salesOrderForm.valid || busy"
+            (click)="onSubmit()">
             <mat-icon>save</mat-icon>
             <span>Save</span>
         </button>
+        }
     </div>
 </app-edit-page>

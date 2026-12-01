@@ -57,6 +57,18 @@ export function needsConfirmation(input: ConfirmationInput): ConfirmationDecisio
   const { original, edited, policy, userRoles, alwaysRequiresConfirmation } = input;
   const now = input.now ?? new Date();
 
+  // Creating, changing or cancelling a service that has already taken place
+  // (or started) always needs confirmation: it affects costs and invoicing,
+  // whoever planned it, whatever the user's role or the window setting.
+  // Both the confirmed and the new start count, so moving a booking into the past is covered too.
+  const hasPassed = (r: Reservation | null) => {
+    const start = r ? serviceStart(r) : null;
+    return !!start && start.getTime() <= now.getTime();
+  };
+  if (hasPassed(original) || hasPassed(edited)) {
+    return { required: true, reason: 'Service date has passed' };
+  }
+
   // Nobody plans it yet, so there is nobody who has to confirm.
   if (!input.isAssigned) {
     return { required: false, reason: null };

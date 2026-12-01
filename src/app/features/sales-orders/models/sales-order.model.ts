@@ -29,6 +29,10 @@ export interface SalesOrderCancellation {
 
 export interface SalesOrder extends BaseDocument {
   cancellation?: SalesOrderCancellation | null;
+  // Set when the order is finalized (ready for invoicing); cleared when reopened.
+  finalizedAt?: Timestamp | null;
+  finalizedBy?: string | null;
+  finalizedByName?: string | null;
   // Order details
   orderNumber: number;
   status: SalesOrderStatus;

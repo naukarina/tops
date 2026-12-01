@@ -30,6 +30,7 @@ const PENDING_LABELS: Record<ReservationChangeType, string> = {
 export class ReservationTableComponent {
   @Input({ required: true }) type!: ReservationType;
   @Input() reservations: Reservation[] = [];
+  @Input() readonly = false; // hides edit/cancel, e.g. on finalized orders
 
   @Output() edit = new EventEmitter<Reservation>();
   @Output() remove = new EventEmitter<Reservation>();

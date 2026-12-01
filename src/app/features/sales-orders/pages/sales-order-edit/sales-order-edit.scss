@@ -53,3 +53,26 @@
   font-size: 13px;
   margin: 0 0 0.5rem;
 }
+
+.status-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
+.status-banner.status-cancelled {
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.order-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

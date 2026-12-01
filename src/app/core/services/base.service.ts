@@ -12,7 +12,16 @@ import {
   where,
   getDocs,
   setDoc,
+  writeBatch,
+  DocumentReference,
 } from '@angular/fire/firestore';
+
+/** One write of a batch; see BaseService.createOp / updateOp / commitBatch. */
+export interface BatchWriteOp {
+  kind: 'set' | 'update';
+  ref: DocumentReference;
+  data: Record<string, any>;
+}
 import { Observable, of, from, defer } from 'rxjs';
 import { finalize, switchMap, tap } from 'rxjs/operators';
 import { BaseDocument, DocStatus } from '../models/base-document.model';
@@ -155,6 +164,86 @@ export abstract class BaseService<T extends BaseDocument> {
     } finally {
       this.loadingService.hide();
     }
+  }
+
+  // --- Batched writes: build several writes, then commit them all or none ---
+
+  /** A reference with a new auto id, e.g. to link documents before they are written. */
+  newRef(): DocumentReference {
+    return doc(this.collection);
+  }
+
+  ref(id: string): DocumentReference {
+    return doc(this.firestore, this.collectionName, id);
+  }
+
+  /** A create of `item` with the same audit and company fields add() sets. */
+  createOp(item: Partial<T>, ref: DocumentReference = this.newRef()): BatchWriteOp {
+    const userProfile = this.requireProfile();
+    const { id, ...data } = item as Partial<T> & { id?: string };
+    return {
+      kind: 'set',
+      ref,
+      data: {
+        ...data,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        documentStatus: DocStatus.ACTIVE,
+        createdBy: userProfile.id,
+        createdByName: userProfile.displayName,
+        updatedBy: userProfile.id,
+        updatedByName: userProfile.displayName,
+        companyId: userProfile.companyId,
+        companyName: userProfile.companyName,
+      },
+    };
+  }
+
+  /** An update of `item` with the same audit fields update() sets. */
+  updateOp(id: string, item: Partial<T> | Record<string, unknown>): BatchWriteOp {
+    const userProfile = this.requireProfile();
+    const { id: _ignored, ...data } = item as Record<string, unknown>;
+    return {
+      kind: 'update',
+      ref: this.ref(id),
+      data: {
+        ...data,
+        updatedAt: new Date(),
+        updatedBy: userProfile.id,
+        updatedByName: userProfile.displayName,
+      },
+    };
+  }
+
+  /**
+   * Writes all operations atomically (max 500): either every document is
+   * saved or none is. Shows the same loader and error message as the
+   * single-document methods.
+   */
+  async commitBatch(ops: BatchWriteOp[]): Promise<void> {
+    if (ops.length === 0) return;
+    if (ops.length > 500) throw new Error(`Too many changes at once (${ops.length}, max 500).`);
+    this.loadingService.show();
+    try {
+      const batch = writeBatch(this.firestore);
+      for (const op of ops) {
+        if (op.kind === 'set') batch.set(op.ref, op.data);
+        else batch.update(op.ref, op.data);
+      }
+      await batch.commit();
+    } catch (error) {
+      console.error('Error committing batch:', error);
+      this.notificationService.showError('Saving failed; nothing was saved.');
+      throw error;
+    } finally {
+      this.loadingService.hide();
+    }
+  }
+
+  private requireProfile() {
+    const userProfile = this.authService.currentUserProfile;
+    if (!userProfile) throw new Error('User not logged in or profile not loaded');
+    return userProfile;
   }
 
   async delete(id: string) {

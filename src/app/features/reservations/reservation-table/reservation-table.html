@@ -42,12 +42,12 @@
     <ng-container matColumnDef="actions">
       <th mat-header-cell *matHeaderCellDef></th>
       <td mat-cell *matCellDef="let r" class="actions-cell">
-        @if (!isCancelled(r)) {
+        @if (!readonly && !isCancelled(r)) {
         <button mat-icon-button type="button" (click)="edit.emit(r)" aria-label="Edit">
           <mat-icon>edit</mat-icon>
         </button>
         }
-        @if (canRemove(r)) {
+        @if (!readonly && canRemove(r)) {
         <button mat-icon-button type="button" color="warn" (click)="remove.emit(r)"
           [attr.aria-label]="r.id ? 'Cancel reservation' : 'Remove'">
           <mat-icon>{{ r.id ? 'cancel' : 'delete' }}</mat-icon>

@@ -17,7 +17,7 @@ import {
 import { Observable, firstValueFrom, of } from 'rxjs';
 import { filter, map, switchMap, take } from 'rxjs/operators';
 
-import { BaseService } from '../../../core/services/base.service';
+import { BaseService, BatchWriteOp } from '../../../core/services/base.service';
 import { CompanyService } from '../../../core/services/company.service';
 import {
   DEFAULT_RESERVATION_CONFIRMATION_POLICY,
@@ -53,6 +53,12 @@ import {
 
 /** What happened to a save or cancel. */
 export type ReservationSaveOutcome = 'APPLIED' | 'PENDING' | 'UNCHANGED';
+
+/** A save or cancel worked out but not written yet (see prepareSave / prepareCancel). */
+export interface PreparedReservationWrite {
+  outcome: ReservationSaveOutcome;
+  ops: BatchWriteOp[];
+}
 
 /** A decided change, as stored in `reservations/{id}/changes`. */
 export interface ReservationChangeRecord extends ReservationChange {
@@ -117,6 +123,17 @@ export class ReservationService extends BaseService<Reservation> {
     original: Reservation | null,
     edited: Reservation,
   ): Promise<ReservationSaveOutcome> {
+    const prepared = await this.prepareSave(original, edited);
+    await this.commitBatch(prepared.ops);
+    return prepared.outcome;
+  }
+
+  /**
+   * Works out what saving `edited` means (see saveReservation) and returns the
+   * writes instead of performing them, so a caller can commit them together
+   * with other documents in one batch. Reads (products, company policy) happen here.
+   */
+  async prepareSave(original: Reservation | null, edited: Reservation): Promise<PreparedReservationWrite> {
     const by = this.requester();
     const products = await this.products(original, edited);
     const fulfillment = original?.id
@@ -134,15 +151,15 @@ export class ReservationService extends BaseService<Reservation> {
     // --- New reservation ---
     if (!original?.id) {
       const { id, ...data } = edited;
-      await this.add({
+      const op = this.createOp({
         ...data,
         fulfillment,
         status: decision.required ? ReservationStatus.REQUESTED : ReservationStatus.CONFIRMED,
         pendingChange: decision.required
           ? newChange(ReservationChangeType.CREATE, null, decision.reason, by)
           : null,
-      } as Reservation);
-      return decision.required ? 'PENDING' : 'APPLIED';
+      } as Partial<Reservation>);
+      return { outcome: decision.required ? 'PENDING' : 'APPLIED', ops: [op] };
     }
 
     // `edited` starts from the proposed values (see withPendingChange), so the
@@ -152,40 +169,44 @@ export class ReservationService extends BaseService<Reservation> {
 
     // A pending create is not live yet: edit its fields directly, it stays a request.
     if (pending?.type === ReservationChangeType.CREATE) {
-      if (Object.keys(patch).length === 0) return 'UNCHANGED';
-      await this.update(original.id, patch);
-      return 'PENDING';
+      if (Object.keys(patch).length === 0) return { outcome: 'UNCHANGED', ops: [] };
+      return { outcome: 'PENDING', ops: [this.updateOp(original.id, patch)] };
     }
 
     if (Object.keys(patch).length === 0) {
       // Edited back to the confirmed values: withdraw the open update request.
       if (pending?.type === ReservationChangeType.UPDATE) {
-        await this.decide(original, ReservationChangeStatus.DENIED, 'Withdrawn by requester');
-        return 'APPLIED';
+        return {
+          outcome: 'APPLIED',
+          ops: this.decideOps(original, ReservationChangeStatus.DENIED, 'Withdrawn by requester').ops,
+        };
       }
-      return 'UNCHANGED';
+      return { outcome: 'UNCHANGED', ops: [] };
     }
 
     if (pending?.type === ReservationChangeType.UPDATE && patchesEqual(pending.patch, patch)) {
-      return 'PENDING';
+      return { outcome: 'PENDING', ops: [] };
     }
 
     // --- Update ---
     if (!decision.required && !pending) {
-      await this.update(original.id, patch);
-      return 'APPLIED';
+      return { outcome: 'APPLIED', ops: [this.updateOp(original.id, patch)] };
     }
 
     // One open request per reservation: a new proposal replaces a pending update or cancel.
-    await this.update(original.id, {
-      pendingChange: newChange(
-        ReservationChangeType.UPDATE,
-        patch,
-        decision.reason ?? pending?.reason ?? null,
-        by,
-      ),
-    });
-    return 'PENDING';
+    return {
+      outcome: 'PENDING',
+      ops: [
+        this.updateOp(original.id, {
+          pendingChange: newChange(
+            ReservationChangeType.UPDATE,
+            patch,
+            decision.reason ?? pending?.reason ?? null,
+            by,
+          ),
+        }),
+      ],
+    };
   }
 
   /**
@@ -194,11 +215,20 @@ export class ReservationService extends BaseService<Reservation> {
    * cancels it directly, as it was never confirmed.
    */
   async cancelReservation(reservation: Reservation): Promise<ReservationSaveOutcome> {
-    if (reservation.status === ReservationStatus.CANCELLED) return 'UNCHANGED';
+    const prepared = await this.prepareCancel(reservation);
+    await this.commitBatch(prepared.ops);
+    return prepared.outcome;
+  }
+
+  /** The writes of cancelReservation, for committing together with other documents. */
+  async prepareCancel(reservation: Reservation): Promise<PreparedReservationWrite> {
+    if (reservation.status === ReservationStatus.CANCELLED) return { outcome: 'UNCHANGED', ops: [] };
 
     if (reservation.pendingChange?.type === ReservationChangeType.CREATE && hasPendingChange(reservation)) {
-      await this.decide(reservation, ReservationChangeStatus.DENIED, 'Withdrawn by requester');
-      return 'APPLIED';
+      return {
+        outcome: 'APPLIED',
+        ops: this.decideOps(reservation, ReservationChangeStatus.DENIED, 'Withdrawn by requester').ops,
+      };
     }
 
     const products = await this.products(reservation, null);
@@ -212,17 +242,20 @@ export class ReservationService extends BaseService<Reservation> {
     });
 
     if (!decision.required) {
-      await this.update(reservation.id, {
-        status: ReservationStatus.CANCELLED,
-        pendingChange: null,
-      });
-      return 'APPLIED';
+      return {
+        outcome: 'APPLIED',
+        ops: [this.updateOp(reservation.id, { status: ReservationStatus.CANCELLED, pendingChange: null })],
+      };
     }
 
-    await this.update(reservation.id, {
-      pendingChange: newChange(ReservationChangeType.CANCEL, null, decision.reason, this.requester()),
-    });
-    return 'PENDING';
+    return {
+      outcome: 'PENDING',
+      ops: [
+        this.updateOp(reservation.id, {
+          pendingChange: newChange(ReservationChangeType.CANCEL, null, decision.reason, this.requester()),
+        }),
+      ],
+    };
   }
 
   /**
@@ -237,8 +270,25 @@ export class ReservationService extends BaseService<Reservation> {
     decisionStatus: ReservationChangeStatus.ACCEPTED | ReservationChangeStatus.DENIED,
     note: string | null = null,
   ): Promise<void> {
+    const { ops, cancels } = this.decideOps(reservation, decisionStatus, note);
+    // History entry and reservation update are written together.
+    await this.commitBatch(ops);
+    if (cancels) {
+      await this.completeOrderCancellationIfDone(reservation.salesOrderId);
+    }
+  }
+
+  /**
+   * The writes of a decision: the history entry plus the reservation update.
+   * `cancels` tells whether the decision leaves the reservation cancelled.
+   */
+  private decideOps(
+    reservation: Reservation,
+    decisionStatus: ReservationChangeStatus.ACCEPTED | ReservationChangeStatus.DENIED,
+    note: string | null,
+  ): { ops: BatchWriteOp[]; cancels: boolean } {
     const change = reservation.pendingChange;
-    if (!change || change.status !== ReservationChangeStatus.PENDING) return;
+    if (!change || change.status !== ReservationChangeStatus.PENDING) return { ops: [], cancels: false };
 
     const accepted = decisionStatus === ReservationChangeStatus.ACCEPTED;
     const by = this.requester();
@@ -264,12 +314,16 @@ export class ReservationService extends BaseService<Reservation> {
         break;
     }
 
-    await this.addHistory(reservation, decided);
-    await this.update(reservation.id, update);
-
-    if (update.status === ReservationStatus.CANCELLED) {
-      await this.completeOrderCancellationIfDone(reservation.salesOrderId);
-    }
+    const record: ReservationChangeRecord = {
+      ...decided,
+      reservationId: reservation.id,
+      companyId: reservation.companyId,
+    };
+    const historyRef = doc(collection(this.firestore, this.collectionName, reservation.id, 'changes'));
+    return {
+      ops: [{ kind: 'set', ref: historyRef, data: record }, this.updateOp(reservation.id, update)],
+      cancels: update.status === ReservationStatus.CANCELLED,
+    };
   }
 
   /**
@@ -298,16 +352,6 @@ export class ReservationService extends BaseService<Reservation> {
   getHistory(reservationId: string): Observable<ReservationChangeRecord[]> {
     const ref = collection(this.firestore, this.collectionName, reservationId, 'changes');
     return collectionData(ref, { idField: 'id' }) as Observable<ReservationChangeRecord[]>;
-  }
-
-  private async addHistory(reservation: Reservation, change: ReservationChange): Promise<void> {
-    const parent = doc(this.firestore, this.collectionName, reservation.id);
-    const record: ReservationChangeRecord = {
-      ...change,
-      reservationId: reservation.id,
-      companyId: reservation.companyId,
-    };
-    await addDoc(collection(parent, 'changes'), record);
   }
 
   private requester(): ChangeRequester {

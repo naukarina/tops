@@ -1,0 +1,298 @@
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 1.5rem 1.5rem 0.5rem;
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .hint {
+    margin: 0;
+    color: #5f6368;
+  }
+}
+
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-field {
+  width: 170px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0.5rem 1.5rem;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.6fr);
+  gap: 16px;
+  padding: 1rem 1.5rem 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.column-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+  }
+}
+
+.column-actions {
+  margin-top: 4px;
+}
+
+.res-card {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  cursor: pointer;
+  background: #fff;
+}
+
+.res-card.selected {
+  border-color: #3f51b5;
+  background: #f5f7ff;
+}
+
+.res-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.res-line {
+  font-size: 14px;
+}
+
+.res-sub {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+}
+
+.badge.pending {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.trip-card {
+  border: 1px solid #c5cae9;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.trip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.trip-title {
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.trip-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #5f6368;
+}
+
+.pax {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #e8eaf6;
+  color: #283593;
+}
+
+.pax.over {
+  background: #ffebee;
+  color: #b71c1c;
+  font-weight: 500;
+}
+
+.trip-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trip-remarks {
+  margin: 6px 0;
+  font-size: 13px;
+  color: #37474f;
+  font-style: italic;
+}
+
+.stop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #eee;
+}
+
+.stop.problem {
+  background: #fff5f5;
+}
+
+.stop-no {
+  width: 22px;
+  text-align: center;
+  font-weight: 500;
+  color: #3f51b5;
+}
+
+.pickup {
+  width: 92px;
+  padding: 4px;
+  border: 1px solid #bdbdbd;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.stop-problem {
+  font-size: 12px;
+  color: #b71c1c;
+}
+
+.stop-actions {
+  display: flex;
+}
+
+.empty {
+  margin: 0;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+// --- Drag and drop ---
+
+.drop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.drop-list.stops {
+  gap: 0;
+  margin-top: 4px;
+  border-radius: 6px;
+}
+
+.drop-hint {
+  padding: 12px;
+  border: 1px dashed #c5cae9;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.drag-handle {
+  cursor: grab;
+  color: #9e9e9e;
+}
+
+// The preview is rendered in <body>, outside this component's styles.
+::ng-deep .cdk-drag-preview {
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drag-animating,
+.drop-list.cdk-drop-list-dragging .res-card:not(.cdk-drag-placeholder),
+.drop-list.cdk-drop-list-dragging .stop:not(.cdk-drag-placeholder) {
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.drop-list.cdk-drop-list-receiving {
+  outline: 2px dashed #3f51b5;
+  outline-offset: 2px;
+}
+
+// --- Trip status and warnings ---
+
+.trip-card.done {
+  border-color: #a5d6a7;
+  background: #f6fbf6;
+}
+
+.trip-card.cancelled {
+  border-color: #e0e0e0;
+  background: #fafafa;
+  color: #9e9e9e;
+}
+
+.status-chip {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 400;
+  background: #eceff1;
+  color: #37474f;
+}
+
+.conflict {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #fff3e0;
+  color: #e65100;
+  font-size: 12px;
+}

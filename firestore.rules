@@ -161,6 +161,35 @@ service cloud.firestore {
       }
     }
 
+    // Own planning: trips, vehicles and drivers of the company.
+    match /trips/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /vehicles/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /guides/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /drivers/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
     // Menu entries / feature keys. Managing them needs admin on 'app-features'.
     match /features/{id} {
       allow read: if canReadTenantDoc();

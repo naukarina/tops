@@ -2,7 +2,6 @@ import { Injectable, inject } from '@angular/core';
 import { BaseService } from '../../../core/services/base.service';
 import { Accommodation } from '../models/accommodation.model';
 import { Functions, httpsCallable } from '@angular/fire/functions';
-import { AVAILABILITY_MOCK } from './availability-mock.data';
 import { KreolaEnvService } from './kreola-env.service';
 
 @Injectable({
@@ -14,10 +13,6 @@ export class AccommodationService extends BaseService<Accommodation> {
 
   constructor() {
     super('accommodations');
-  }
-
-  async getAvailabilityMock(): Promise<any[]> {
-    return Promise.resolve(AVAILABILITY_MOCK);
   }
 
   async getAvailability(payload: {

@@ -138,6 +138,7 @@ export interface Fulfillment {
   plannedPickupTime: string | null; // 'HH:mm'
   driverName: string | null;
   vehicleName: string | null;
+  guideName?: string | null;
 }
 
 /** Reservation types that need planning and therefore go through dispatch. */

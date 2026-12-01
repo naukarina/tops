@@ -41,6 +41,10 @@ const TENANT_COLLECTIONS = [
   'reservations',
   'features',
   'extAtsCatalog',
+  'trips',
+  'vehicles',
+  'drivers',
+  'guides',
 ];
 
 const USERS = {

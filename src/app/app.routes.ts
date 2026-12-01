@@ -225,6 +225,113 @@ export const routes: Routes = [
       },
     ],
   },
+  // --- Own planning (feature keys: planning, vehicles, drivers) ---
+  {
+    path: 'planning',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Planning' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('planning', 'readonly')],
+        loadComponent: () =>
+          import('./features/planning/planning-board/planning-board').then(
+            (m) => m.PlanningBoardComponent,
+          ),
+      },
+      {
+        // Printable: no header or side menu.
+        path: 'driver-sheet',
+        canActivate: [featureGuard('planning', 'readonly')],
+        loadComponent: () =>
+          import('./features/planning/driver-sheet/driver-sheet').then(
+            (m) => m.DriverSheetComponent,
+          ),
+        data: { breadcrumb: 'Driver sheet', showHeader: false, showSidenav: false },
+      },
+    ],
+  },
+  {
+    path: 'vehicles',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Vehicles' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('vehicles', 'readonly')],
+        loadComponent: () =>
+          import('./features/planning/vehicles/vehicle-list').then((m) => m.VehicleListComponent),
+      },
+      {
+        path: 'new',
+        canActivate: [featureGuard('vehicles', 'user')],
+        loadComponent: () =>
+          import('./features/planning/vehicles/vehicle-edit').then((m) => m.VehicleEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        canActivate: [featureGuard('vehicles', 'user')],
+        loadComponent: () =>
+          import('./features/planning/vehicles/vehicle-edit').then((m) => m.VehicleEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
+  {
+    path: 'guides',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Guides' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('guides', 'readonly')],
+        loadComponent: () =>
+          import('./features/planning/guides/guide-list').then((m) => m.GuideListComponent),
+      },
+      {
+        path: 'new',
+        canActivate: [featureGuard('guides', 'user')],
+        loadComponent: () =>
+          import('./features/planning/guides/guide-edit').then((m) => m.GuideEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        canActivate: [featureGuard('guides', 'user')],
+        loadComponent: () =>
+          import('./features/planning/guides/guide-edit').then((m) => m.GuideEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
+  {
+    path: 'drivers',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Drivers' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('drivers', 'readonly')],
+        loadComponent: () =>
+          import('./features/planning/drivers/driver-list').then((m) => m.DriverListComponent),
+      },
+      {
+        path: 'new',
+        canActivate: [featureGuard('drivers', 'user')],
+        loadComponent: () =>
+          import('./features/planning/drivers/driver-edit').then((m) => m.DriverEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        canActivate: [featureGuard('drivers', 'user')],
+        loadComponent: () =>
+          import('./features/planning/drivers/driver-edit').then((m) => m.DriverEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
   {
     // Path must match the app-feature key so the sidenav entry links here.
     path: 'operations',

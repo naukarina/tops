@@ -18,7 +18,7 @@ import {
 
 /** One write of a batch; see BaseService.createOp / updateOp / commitBatch. */
 export interface BatchWriteOp {
-  kind: 'set' | 'update';
+  kind: 'set' | 'update' | 'delete';
   ref: DocumentReference;
   data: Record<string, any>;
 }
@@ -177,6 +177,11 @@ export abstract class BaseService<T extends BaseDocument> {
     return doc(this.firestore, this.collectionName, id);
   }
 
+  /** A document of another collection, for batches that span collections. */
+  protected refIn(collectionName: string, id: string): DocumentReference {
+    return doc(this.firestore, collectionName, id);
+  }
+
   /** A create of `item` with the same audit and company fields add() sets. */
   createOp(item: Partial<T>, ref: DocumentReference = this.newRef()): BatchWriteOp {
     const userProfile = this.requireProfile();
@@ -228,6 +233,7 @@ export abstract class BaseService<T extends BaseDocument> {
       const batch = writeBatch(this.firestore);
       for (const op of ops) {
         if (op.kind === 'set') batch.set(op.ref, op.data);
+        else if (op.kind === 'delete') batch.delete(op.ref);
         else batch.update(op.ref, op.data);
       }
       await batch.commit();

@@ -1,0 +1,123 @@
+:host {
+  display: block;
+  padding: 1rem;
+  background: #fff;
+  color: #000;
+}
+
+.toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.sheet {
+  max-width: 1100px;
+  margin: 0 auto 2rem;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 2px solid #000;
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+}
+
+.company {
+  font-size: 13px;
+  color: #555;
+}
+
+.driver {
+  text-align: right;
+}
+
+.driver-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.trip {
+  margin-bottom: 16px;
+  break-inside: avoid;
+}
+
+.trip-head {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.remarks {
+  font-size: 12px;
+  font-style: italic;
+  color: #333;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th,
+td {
+  border: 1px solid #999;
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #eee;
+}
+
+.time {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.empty {
+  color: #666;
+}
+
+.page-empty {
+  text-align: center;
+  margin-top: 3rem;
+}
+
+@media print {
+  :host {
+    padding: 0;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .sheet {
+    max-width: none;
+    margin: 0;
+    page-break-after: always;
+  }
+
+  .sheet:last-of-type {
+    page-break-after: auto;
+  }
+
+  th {
+    background: #eee !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

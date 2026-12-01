@@ -1,0 +1,78 @@
+<div class="toolbar no-print">
+    <a mat-stroked-button routerLink="/planning">
+        <mat-icon>arrow_back</mat-icon>
+        Planning
+    </a>
+    <button mat-flat-button color="primary" type="button" (click)="print()">
+        <mat-icon>print</mat-icon>
+        Print
+    </button>
+</div>
+
+@if (vm$ | async; as vm) {
+@for (group of vm.groups; track group.driverName) {
+<section class="sheet">
+    <header class="sheet-head">
+        <div>
+            <div class="company">{{ companyName$ | async }}</div>
+            <h1>Driver sheet · {{ vm.date | date: 'EEEE d MMMM yyyy' }}</h1>
+        </div>
+        <div class="driver">
+            <div class="driver-name">{{ group.driverName }}</div>
+            @if (group.driverPhone) { <div>{{ group.driverPhone }}</div> }
+        </div>
+    </header>
+
+    @for (t of group.trips; track t.trip.id) {
+    <div class="trip">
+        <div class="trip-head">
+            <strong>{{ t.trip.startTime || '--:--' }}{{ t.trip.endTime ? '–' + t.trip.endTime : '' }}</strong>
+            @if (t.trip.name) { · {{ t.trip.name }} }
+            · {{ t.trip.vehicleName || 'No vehicle' }}
+            · {{ t.pax }} pax
+            @if (t.trip.guideName) {
+            · Guide: {{ t.trip.guideName }}@if (t.trip.guidePhone) { ({{ t.trip.guidePhone }}) }
+            }
+        </div>
+        @if (t.trip.remarks) { <div class="remarks">{{ t.trip.remarks }}</div> }
+
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Pickup</th>
+                    <th>Guest</th>
+                    <th>Pax</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Flight</th>
+                    <th>Service / remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (s of t.stops; track s.reservation.id) {
+                <tr>
+                    <td>{{ s.no }}</td>
+                    <td class="time">{{ s.time || '—' }}</td>
+                    <td>{{ s.reservation.guestName || '—' }}</td>
+                    <td class="nowrap">{{ paxLabel(s.reservation) }}</td>
+                    <td>{{ s.reservation.fromLocation || '—' }}</td>
+                    <td>{{ s.reservation.toLocation || '—' }}</td>
+                    <td class="nowrap">{{ s.reservation.flightNumber || '' }} {{ s.reservation.flightTime || '' }}</td>
+                    <td>
+                        {{ s.typeLabel }}@if (s.reservation.productName) { · {{ s.reservation.productName }} }
+                        @if (s.reservation.remarks) { <div class="remarks">{{ s.reservation.remarks }}</div> }
+                    </td>
+                </tr>
+                } @empty {
+                <tr><td colspan="8" class="empty">No reservations on this trip.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    }
+</section>
+} @empty {
+<p class="empty page-empty">No trips for this selection.</p>
+}
+}

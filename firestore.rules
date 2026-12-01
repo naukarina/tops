@@ -1,0 +1,226 @@
+rules_version = '2';
+
+// TOPS multi-tenant rules.
+//
+// Every business document carries `companyId`. Signed-in staff may only read
+// and write documents of their own company (users/{uid}.companyId), and can
+// never move a document to another company. Cloud Functions use the Admin SDK
+// and are not affected by these rules.
+//
+// Roles (users/{uid}):
+// - platform admin: roles contains 'superadmin' -> every company (TOPS operator)
+// - staff:          active, not a B2B account   -> own company only
+// - B2B partner:    b2bMerchantId set           -> own user + company doc only;
+//                                                  prices go through Cloud Functions
+//
+// Tests: npm run test:rules (needs the Firestore emulator, i.e. Java).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Who is calling ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActive() {
+      return me().get('isActive', true) != false
+        && me().get('documentStatus', 'ACTIVE') != 'INACTIVE';
+    }
+
+    function isSuperAdmin() {
+      return hasProfile() && isActive() && 'superadmin' in me().get('roles', []);
+    }
+
+    // Internal staff of a company (not a B2B partner account).
+    function isStaff() {
+      return hasProfile() && isActive()
+        && me().get('b2bMerchantId', null) == null
+        && me().get('companyId', null) != null;
+    }
+
+    function myCompany() {
+      return me().companyId;
+    }
+
+    // Feature permission from users/{uid}.permissions, e.g. permission('users') == 'admin'.
+    function permission(feature) {
+      return me().get('permissions', {}).get(feature, 'none');
+    }
+
+    // ---------- Tenant documents ----------
+
+    function canReadTenantDoc() {
+      return isSuperAdmin() || (isStaff() && resource.data.companyId == myCompany());
+    }
+
+    function canCreateTenantDoc() {
+      return isSuperAdmin() || (isStaff() && request.resource.data.companyId == myCompany());
+    }
+
+    // The document stays in the same company.
+    function canUpdateTenantDoc() {
+      return request.resource.data.companyId == resource.data.companyId
+        && (isSuperAdmin() || (isStaff() && resource.data.companyId == myCompany()));
+    }
+
+    function canDeleteTenantDoc() {
+      return isSuperAdmin() || (isStaff() && resource.data.companyId == myCompany());
+    }
+
+    // Business collections owned by one company (each listed explicitly, so a
+    // new collection stays closed until it is added here).
+    match /partners/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /guests/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /items/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /products/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /pricelists/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /currencies/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /vehicle-categories/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /accommodations/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /sales-orders/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /reservations/{reservationId} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+
+      // Decided change requests. Access follows the parent reservation; history is append-only.
+      match /changes/{changeId} {
+        function parentCompany() {
+          return get(/databases/$(database)/documents/reservations/$(reservationId)).data.companyId;
+        }
+        allow read: if isSuperAdmin() || (isStaff() && parentCompany() == myCompany());
+        allow create: if (isSuperAdmin() || (isStaff() && parentCompany() == myCompany()))
+          && request.resource.data.companyId == parentCompany()
+          && request.resource.data.reservationId == reservationId;
+        allow update, delete: if false;
+      }
+    }
+
+    // Menu entries / feature keys. Managing them needs admin on 'app-features'.
+    match /features/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc() && (isSuperAdmin() || permission('app-features') == 'admin');
+      allow update: if canUpdateTenantDoc() && (isSuperAdmin() || permission('app-features') == 'admin');
+      allow delete: if canDeleteTenantDoc() && (isSuperAdmin() || permission('app-features') == 'admin');
+    }
+
+    // ---------- Extensions (data still belongs to one company) ----------
+
+    match /extAtsCatalog/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    // ---------- Companies ----------
+
+    // Anyone signed in may read their own company (name, settings, extensions);
+    // only the platform admin lists or changes companies.
+    match /companies/{companyId} {
+      allow get: if isSuperAdmin() || (hasProfile() && isActive() && myCompany() == companyId);
+      allow list: if isSuperAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // ---------- Users ----------
+
+    match /users/{userId} {
+      // Own profile always; colleagues of the same company for staff.
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow read: if isSuperAdmin() || (isStaff() && resource.data.companyId == myCompany());
+
+      // New users are created by the createUser Cloud Function (Admin SDK).
+      allow create: if isSuperAdmin();
+
+      // Company user admins manage their colleagues but cannot move them to another company.
+      // Everyone may edit harmless fields of their own profile, never their access.
+      allow update: if isSuperAdmin()
+        || (isStaff() && permission('users') == 'admin'
+            && resource.data.companyId == myCompany()
+            && request.resource.data.companyId == resource.data.companyId)
+        || (signedIn() && request.auth.uid == userId
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'companyId', 'companyName', 'companyType', 'roles', 'permissions', 'isActive',
+              'documentStatus', 'b2bMerchantId', 'b2bExternalMerchantId', 'b2bMerchantName'
+            ]));
+
+      allow delete: if isSuperAdmin()
+        || (isStaff() && permission('users') == 'admin' && resource.data.companyId == myCompany());
+    }
+
+    // ---------- Server-only ----------
+
+    // Order number counters: written by the generateOrderNumber Cloud Function only.
+    match /counters/{id} {
+      allow read, write: if false;
+    }
+
+    // Anything not listed above is closed.
+  }
+}

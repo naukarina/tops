@@ -4,6 +4,7 @@ import * as admin from 'firebase-admin';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import axios from 'axios';
 import { defineSecret } from 'firebase-functions/params';
+import { assignOrderNumber } from './order-number';
 // --- END ADD ---
 
 admin.initializeApp();
@@ -128,6 +129,8 @@ export const createUser = onCall(async (request) => {
 });
 
 // --- ADDED: Cloud Function to generate sequential order numbers ---
+// One sequence per company (see order-number.ts). The old global
+// counters/salesOrders document is no longer used.
 export const generateOrderNumber = onDocumentCreated('sales-orders/{orderId}', async (event) => {
   const snapshot = event.data;
   if (!snapshot) {
@@ -135,27 +138,14 @@ export const generateOrderNumber = onDocumentCreated('sales-orders/{orderId}', a
     return;
   }
 
-  // Reference to the counter document
-  const counterRef = admin.firestore().doc('counters/salesOrders');
-
   try {
-    // Run a transaction to atomically update the counter and the new order
-    await admin.firestore().runTransaction(async (transaction) => {
-      const counterDoc = await transaction.get(counterRef);
-
-      // Get the new order number, starting at 1 if counter doesn't exist
-      const newOrderNumber = (counterDoc.data()?.currentValue || 0) + 1;
-
-      // Update the counter
-      transaction.set(counterRef, { currentValue: newOrderNumber }, { merge: true });
-
-      // Update the new sales order with the sequential number
-      transaction.update(snapshot.ref, { orderNumber: newOrderNumber });
-
-      console.log(`Successfully set order number ${newOrderNumber} for ${snapshot.id}`);
-    });
+    const orderNumber = await assignOrderNumber(admin.firestore(), snapshot.ref);
+    if (orderNumber !== null) {
+      console.log(`Order number ${orderNumber} set for ${snapshot.id}`);
+    }
   } catch (error) {
     console.error('Error generating order number:', error);
+    throw error; // let the trigger retry if retries are enabled
   }
 });
 

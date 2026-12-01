@@ -39,6 +39,100 @@
   color: #e65100;
 }
 
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 0.75rem 1.5rem 0;
+}
+
+.f-type,
+.f-region {
+  width: 170px;
+}
+
+.f-time {
+  width: 120px;
+}
+
+.f-search {
+  width: 240px;
+}
+
+.f-seats {
+  width: 130px;
+}
+
+.suggest-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: #eef0fb;
+}
+
+.group-toggle {
+  flex: 1;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 500;
+}
+
+.group-count {
+  padding-right: 8px;
+  font-size: 12px;
+  color: #3f51b5;
+  white-space: nowrap;
+}
+
+.load-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0.5rem 1.5rem 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.unassigned {
+  margin: 0.5rem 1.5rem 0;
+  padding: 6px 12px 8px;
+  border-radius: 6px;
+  background: #fff8e1;
+}
+
+.unassigned-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  .hint {
+    flex: 1;
+    font-size: 13px;
+    color: #5f6368;
+  }
+}
+
+.unassigned-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-top: 1px solid #ffe082;
+}
+
 .board {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.6fr);
@@ -215,12 +309,203 @@
   font-size: 13px;
 }
 
+// --- Compact rows ("To plan" and trip stops) ---
+
+.res-row,
+.stop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 13px;
+  background: #fff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.res-row:hover,
+.stop-row:hover {
+  background: #fafbff;
+}
+
+.res-row.selected {
+  background: #e8eaf6;
+}
+
+.stop-row {
+  cursor: default;
+}
+
+.stop-row.problem {
+  background: #fff5f5;
+}
+
+.row-check {
+  margin: -8px -4px;
+}
+
+.c-time {
+  width: 44px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.c-type {
+  width: 34px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  text-align: center;
+  background: #eceff1;
+  color: #37474f;
+}
+
+.c-type.t-arr {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
+.c-type.t-dep {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.c-type.t-exc {
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.c-guest {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-pax {
+  width: 46px;
+  color: #5f6368;
+  font-variant-numeric: tabular-nums;
+}
+
+.c-route {
+  flex: 2 1 160px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5f6368;
+}
+
+.c-flight {
+  width: 64px;
+  color: #5f6368;
+  white-space: nowrap;
+}
+
+.c-flag {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #e65100;
+}
+
+.res-row .drag-handle,
+.stop-row .drag-handle {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+// --- Collapsed trips ---
+
+.trip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.chevron {
+  color: #5f6368;
+}
+
+.t-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-name {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.t-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #37474f;
+  white-space: nowrap;
+}
+
+.t-res.missing {
+  color: #e65100;
+}
+
+.t-warn {
+  color: #e65100;
+}
+
+.t-problem {
+  color: #b71c1c;
+}
+
+.t-warn,
+.t-problem {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.trip-card .trip-actions {
+  margin-left: auto;
+}
+
+.drop-list.collapsed-drop {
+  min-height: 6px;
+  margin-top: 2px;
+}
+
+.drop-list.collapsed-drop.cdk-drop-list-receiving {
+  min-height: 28px;
+}
+
+.tiny {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 2px !important;
+}
+
+.tiny mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 // --- Drag and drop ---
 
 .drop-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
   min-height: 48px;
 }
 

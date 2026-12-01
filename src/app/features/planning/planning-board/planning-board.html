@@ -28,47 +28,150 @@
     </div>
 
     @if (vm$ | async; as vm) {
-    @if (vm.unassignedCount > 0) {
-    <div class="notice">
-        <mat-icon>info</mat-icon>
-        {{ vm.unassignedCount }} reservation(s) on this day are not assigned yet.
-        <a routerLink="/operations">Assign them in Operations</a>
+    @if (loadError) {
+    <div class="load-error"><mat-icon>error_outline</mat-icon> {{ loadError }}</div>
+    }
+    @if (vm.unassigned.length > 0) {
+    <div class="unassigned">
+        <div class="unassigned-head">
+            <button mat-button type="button" (click)="showUnassigned = !showUnassigned">
+                <mat-icon>{{ showUnassigned ? 'expand_less' : 'expand_more' }}</mat-icon>
+                Not assigned yet ({{ vm.unassigned.length }})
+            </button>
+            <span class="hint">Waiting for a decision: own planning or a supplier (Dispatch).</span>
+            @if (canPlan) {
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="planAllOurselves(vm)">
+                <mat-icon>directions_car</mat-icon>
+                Plan all ourselves
+            </button>
+            }
+            <a mat-button routerLink="/reservation-dispatch">Open Dispatch</a>
+        </div>
+        @if (showUnassigned) {
+        @for (u of vm.unassigned; track u.reservation.id) {
+        <div class="unassigned-row">
+            <div class="res-main">
+                <div class="res-line">
+                    <strong>{{ timeOf(u.reservation) }}</strong> · {{ typeLabel(u.reservation) }} ·
+                    {{ u.reservation.guestName || '—' }} · pax {{ paxLabel(u.reservation) }}
+                </div>
+                <div class="res-sub">
+                    {{ u.reservation.fromLocation || '—' }} → {{ u.reservation.toLocation || '—' }}
+                    @if (u.reservation.flightNumber) { · {{ u.reservation.flightNumber }} {{ u.reservation.flightTime }} }
+                    · {{ u.reservation.productName }}
+                </div>
+                @if (u.problem) { <div class="stop-problem">{{ u.problem }}: fix it in the sales order first</div> }
+            </div>
+            @if (canPlan) {
+            <button mat-stroked-button type="button" [disabled]="busy || !!u.problem" (click)="planOurselves(u)">
+                Plan ourselves
+            </button>
+            }
+        </div>
+        }
+        }
     </div>
     }
+
+    <!-- Filters: work on a slice of the day -->
+    <div class="filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-type">
+            <mat-label>Type</mat-label>
+            <mat-select multiple [(ngModel)]="filters.types" (selectionChange)="onFiltersChange()">
+                @for (t of typeOptions; track t.value) {
+                <mat-option [value]="t.value">{{ t.label }}</mat-option>
+                }
+            </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-time">
+            <mat-label>From</mat-label>
+            <input matInput type="time" [(ngModel)]="filters.from" (change)="onFiltersChange()" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-time">
+            <mat-label>To</mat-label>
+            <input matInput type="time" [(ngModel)]="filters.to" (change)="onFiltersChange()" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-region">
+            <mat-label>Region</mat-label>
+            <mat-select [(ngModel)]="filters.region" (selectionChange)="onFiltersChange()">
+                <mat-option [value]="null">All</mat-option>
+                @for (r of regionOptions; track r) {
+                <mat-option [value]="r">{{ r }}</mat-option>
+                }
+                <mat-option value="Unknown region">Unknown region</mat-option>
+            </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-search">
+            <mat-label>Search</mat-label>
+            <mat-icon matIconPrefix>search</mat-icon>
+            <input matInput [(ngModel)]="filters.search" (ngModelChange)="onFiltersChange()"
+                placeholder="Guest, hotel, flight…" />
+        </mat-form-field>
+        @if (hasFilters) {
+        <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+        }
+    </div>
 
     <div class="board" cdkDropListGroup>
         <!-- To plan -->
         <section class="column to-plan">
             <div class="column-head">
-                <h3>To plan ({{ vm.toPlan.length }})</h3>
-                @if (vm.toPlan.length > 0) {
-                <button mat-button type="button" (click)="toggleAll(vm.toPlan)">Select all</button>
+                <h3>
+                    To plan ({{ vm.toPlanFiltered.length }}{{ vm.toPlanFiltered.length !== vm.toPlan.length ? ' of ' + vm.toPlan.length : '' }})
+                </h3>
+                @if (vm.toPlanFiltered.length > 0) {
+                <button mat-button type="button" (click)="toggleAll(vm.toPlanFiltered)">Select all</button>
                 }
             </div>
 
+            @if (canPlan && vm.toPlanFiltered.length > 0) {
+            <div class="suggest-bar">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="f-seats">
+                    <mat-label>Seats per trip</mat-label>
+                    <input matInput type="number" min="1" [(ngModel)]="seatsPerTrip" />
+                </mat-form-field>
+                <button mat-flat-button color="accent" type="button" [disabled]="busy" (click)="suggest(vm)">
+                    <mat-icon>auto_awesome</mat-icon>
+                    Suggest trips
+                </button>
+            </div>
+            }
+
             <div class="drop-list" cdkDropList [id]="toPlanId" [cdkDropListData]="toPlanId"
                 [cdkDropListDisabled]="!canPlan || busy" (cdkDropListDropped)="dropToPlan($event, vm)">
-                @for (r of vm.toPlan; track r.id) {
-                <div class="res-card" cdkDrag [cdkDragData]="r.id" [class.selected]="selected.has(r.id)"
-                    (click)="toggle(r)">
-                    <mat-checkbox [checked]="selected.has(r.id)" (click)="$event.stopPropagation()"
+                @for (g of vm.groups; track g.key) {
+                <div class="group-head">
+                    <mat-checkbox [checked]="groupSelected(g)" [indeterminate]="groupPartlySelected(g)"
+                        (change)="toggleGroupSelection(g)" aria-label="Select group" />
+                    <button mat-button type="button" class="group-toggle" (click)="toggleGroup(g.key)">
+                        <mat-icon>{{ collapsed.has(g.key) ? 'chevron_right' : 'expand_more' }}</mat-icon>
+                        {{ g.label }}
+                    </button>
+                    <span class="group-count">{{ g.reservations.length }} · {{ g.pax }} pax</span>
+                </div>
+                @if (!collapsed.has(g.key)) {
+                @for (r of g.reservations; track r.id) {
+                <!-- One line per reservation; click selects, shift-click selects a range -->
+                <div class="res-row" cdkDrag [cdkDragData]="r.id" [class.selected]="selected.has(r.id)"
+                    (click)="onRowClick(r, $event, vm)"
+                    [title]="r.guestName + ' · ' + (r.productName || '') + (r.remarks ? ' · ' + r.remarks : '')">
+                    <mat-checkbox class="row-check" [checked]="selected.has(r.id)" (click)="$event.stopPropagation()"
                         (change)="toggle(r)" aria-label="Select" />
-                    <div class="res-main">
-                        <div class="res-line">
-                            <strong>{{ timeOf(r) }}</strong> · {{ typeLabel(r) }} · {{ r.guestName || '—' }}
-                            @if (hasPending(r)) { <span class="badge pending">Change pending</span> }
-                        </div>
-                        <div class="res-sub">
-                            {{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}
-                            @if (r.flightNumber) { · {{ r.flightNumber }} {{ r.flightTime }} }
-                            · pax {{ paxLabel(r) }}
-                        </div>
-                        <div class="res-sub">{{ r.productName }}</div>
-                    </div>
+                    <span class="c-time">{{ timeOf(r) }}</span>
+                    <span class="c-type" [class]="'c-type t-' + shortType(r).toLowerCase()">{{ shortType(r) }}</span>
+                    <span class="c-guest">{{ r.guestName || '—' }}</span>
+                    <span class="c-pax">{{ paxLabel(r) }}</span>
+                    <span class="c-route">{{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}</span>
+                    <span class="c-flight">{{ r.flightNumber || '' }}</span>
+                    @if (hasPending(r)) { <mat-icon class="c-flag" matTooltip="Change pending">pending</mat-icon> }
                     @if (canPlan) { <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon> }
                 </div>
+                }
+                }
                 } @empty {
-                <p class="empty">Nothing left to plan on this day.</p>
+                <p class="empty">
+                    {{ vm.toPlan.length ? 'Nothing matches the filters.' : 'Nothing left to plan on this day.' }}
+                </p>
                 }
             </div>
 
@@ -86,31 +189,46 @@
         <section class="column trips">
             <div class="column-head">
                 <h3>Trips ({{ vm.trips.length }})</h3>
+                @if (vm.trips.length > 0) {
+                <span>
+                    <button mat-button type="button" (click)="expandAll(vm)">Expand all</button>
+                    <button mat-button type="button" (click)="collapseAll()">Collapse all</button>
+                </span>
+                }
             </div>
 
             @for (view of vm.trips; track view.trip.id) {
             <div class="trip-card" [class.done]="view.trip.status === TripStatus.DONE"
-                [class.cancelled]="view.trip.status === TripStatus.CANCELLED">
-                <div class="trip-head">
-                    <div>
-                        <div class="trip-title">
-                            {{ view.trip.startTime || '--:--' }}{{ view.trip.endTime ? '–' + view.trip.endTime : '' }}
-                            @if (view.trip.name) { · {{ view.trip.name }} }
-                            @if (!view.editable) { <span class="status-chip">{{ view.statusLabel }}</span> }
-                        </div>
-                        <div class="trip-sub">
-                            <mat-icon inline>person</mat-icon> {{ view.trip.driverName || 'No driver' }}
-                            <mat-icon inline>directions_bus</mat-icon> {{ view.trip.vehicleName || 'No vehicle' }}
-                            @if (view.trip.guideName) {
-                            <mat-icon inline>tour</mat-icon> {{ view.trip.guideName }}
-                            }
-                            <span class="pax" [class.over]="view.overCapacity"
-                                [matTooltip]="view.overCapacity ? 'More guests than seats' : ''">
-                                {{ view.pax }}{{ view.trip.vehicleCapacity != null ? ' / ' + view.trip.vehicleCapacity : '' }} pax
-                            </span>
-                        </div>
-                    </div>
-                    <div class="trip-actions">
+                [class.cancelled]="view.trip.status === TripStatus.CANCELLED"
+                [class.open]="expanded.has(view.trip.id)">
+                <!-- One-line summary; click to expand -->
+                <div class="trip-row" (click)="toggleTrip(view.trip.id)">
+                    <mat-icon class="chevron">{{ expanded.has(view.trip.id) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                    <span class="t-time">
+                        {{ view.trip.startTime || '--:--' }}{{ view.trip.endTime ? '–' + view.trip.endTime : '' }}
+                    </span>
+                    <span class="t-name">{{ view.trip.name || '' }}</span>
+                    <span class="t-res" [class.missing]="!view.trip.driverName">
+                        <mat-icon inline>person</mat-icon>{{ view.trip.driverName || 'No driver' }}
+                    </span>
+                    <span class="t-res" [class.missing]="!view.trip.vehicleName">
+                        <mat-icon inline>directions_bus</mat-icon>{{ view.trip.vehicleName || 'No vehicle' }}
+                    </span>
+                    @if (view.trip.guideName) {
+                    <span class="t-res"><mat-icon inline>tour</mat-icon>{{ view.trip.guideName }}</span>
+                    }
+                    <span class="pax" [class.over]="view.overCapacity"
+                        [matTooltip]="view.overCapacity ? 'More guests than seats' : ''">
+                        {{ view.stops.length }} · {{ view.pax }}{{ view.trip.vehicleCapacity != null ? '/' + view.trip.vehicleCapacity : '' }} pax
+                    </span>
+                    @if (view.conflicts.length) {
+                    <mat-icon class="t-warn" [matTooltip]="view.conflicts.join('\n')">warning</mat-icon>
+                    }
+                    @if (problemCount(view); as n) {
+                    <mat-icon class="t-problem" [matTooltip]="n + ' reservation(s) need attention'">error</mat-icon>
+                    }
+                    @if (!view.editable) { <span class="status-chip">{{ view.statusLabel }}</span> }
+                    <div class="trip-actions" (click)="$event.stopPropagation()">
                         @if (canPlan && view.editable && selected.size > 0) {
                         <button mat-stroked-button type="button" [disabled]="busy" (click)="addSelected(view, vm)">
                             <mat-icon>playlist_add</mat-icon>
@@ -151,57 +269,57 @@
                     </div>
                 </div>
 
+                @if (expanded.has(view.trip.id)) {
                 @for (c of view.conflicts; track c) {
                 <div class="conflict"><mat-icon inline>warning</mat-icon> {{ c }}</div>
                 }
-
                 @if (view.trip.remarks) {
                 <div class="trip-remarks">{{ view.trip.remarks }}</div>
                 }
+                }
 
                 @if (view.trip.status !== TripStatus.CANCELLED) {
-                <div class="drop-list stops" cdkDropList [id]="view.trip.id" [cdkDropListData]="view.trip.id"
+                <!-- Collapsed trips keep an (empty) drop zone, so reservations can still be dropped on them -->
+                <div class="drop-list stops" [class.collapsed-drop]="!expanded.has(view.trip.id)" cdkDropList
+                    [id]="view.trip.id" [cdkDropListData]="view.trip.id"
                     [cdkDropListDisabled]="!canPlan || !view.editable || busy"
                     (cdkDropListDropped)="dropOnTrip($event, view, vm)">
+                    @if (expanded.has(view.trip.id)) {
                     @for (stop of view.stops; track stop.id; let i = $index; let last = $last) {
-                    <div class="stop" cdkDrag [cdkDragData]="stop.id" [class.problem]="stop.problem">
+                    <div class="stop-row" cdkDrag [cdkDragData]="stop.id" [class.problem]="stop.problem"
+                        [title]="stop.problem || ''">
                         <span class="stop-no">{{ i + 1 }}</span>
                         @if (stop.reservation; as r) {
                         <input class="pickup" type="time" [value]="r.fulfillment.plannedPickupTime || ''"
                             [disabled]="busy || !canPlan || !view.editable"
                             (change)="setPickupTime(stop, $any($event.target).value)" aria-label="Pickup time" />
-                        <div class="res-main">
-                            <div class="res-line">
-                                {{ typeLabel(r) }} · {{ r.guestName || '—' }} · pax {{ paxLabel(r) }}
-                                @if (stop.pending) { <span class="badge pending">Change pending</span> }
-                            </div>
-                            <div class="res-sub">
-                                {{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}
-                                @if (r.flightNumber) { · {{ r.flightNumber }} {{ r.flightTime }} }
-                            </div>
-                            @if (stop.problem) { <div class="stop-problem">{{ stop.problem }}</div> }
-                        </div>
+                        <span class="c-type" [class]="'c-type t-' + shortType(r).toLowerCase()">{{ shortType(r) }}</span>
+                        <span class="c-guest">{{ r.guestName || '—' }}</span>
+                        <span class="c-pax">{{ paxLabel(r) }}</span>
+                        <span class="c-route">{{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}</span>
+                        <span class="c-flight">{{ r.flightNumber || '' }}</span>
+                        @if (stop.pending) { <mat-icon class="c-flag" matTooltip="Change pending">pending</mat-icon> }
+                        @if (stop.problem) { <mat-icon class="t-problem" [matTooltip]="stop.problem">error</mat-icon> }
                         } @else {
-                        <div class="res-main">
-                            <div class="stop-problem">{{ stop.problem }}</div>
-                        </div>
+                        <span class="stop-problem">{{ stop.problem }}</span>
                         }
                         @if (canPlan && view.editable) {
-                        <div class="stop-actions">
-                            <button mat-icon-button type="button" [disabled]="busy || i === 0"
+                        <span class="stop-actions">
+                            <button mat-icon-button type="button" class="tiny" [disabled]="busy || i === 0"
                                 (click)="move(view, stop, -1)" aria-label="Move up"><mat-icon>arrow_upward</mat-icon></button>
-                            <button mat-icon-button type="button" [disabled]="busy || last"
+                            <button mat-icon-button type="button" class="tiny" [disabled]="busy || last"
                                 (click)="move(view, stop, 1)" aria-label="Move down"><mat-icon>arrow_downward</mat-icon></button>
-                            <button mat-icon-button type="button" [disabled]="busy"
+                            <button mat-icon-button type="button" class="tiny" [disabled]="busy"
                                 (click)="removeStop(view, stop, vm)" aria-label="Remove from trip"><mat-icon>close</mat-icon></button>
                             <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon>
-                        </div>
+                        </span>
                         }
                     </div>
                     } @empty {
                     <p class="empty drop-hint">
                         {{ view.editable ? 'Drag reservations here, or select them and click "Add".' : 'No reservations.' }}
                     </p>
+                    }
                     }
                 </div>
                 }

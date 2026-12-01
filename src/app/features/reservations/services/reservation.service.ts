@@ -19,6 +19,7 @@ import { filter, map, switchMap, take } from 'rxjs/operators';
 
 import { BaseService, BatchWriteOp } from '../../../core/services/base.service';
 import { CompanyService } from '../../../core/services/company.service';
+import { ExtensionService } from '../../../core/extension-points/extension.service';
 import {
   DEFAULT_RESERVATION_CONFIRMATION_POLICY,
   ReservationConfirmationPolicy,
@@ -35,6 +36,7 @@ import {
   SupplierRef,
 } from '../utils/reservation-fulfillment.util';
 import {
+  Fulfillment,
   FulfillmentMode,
   Reservation,
   ReservationChange,
@@ -71,6 +73,7 @@ export interface ReservationChangeRecord extends ReservationChange {
 })
 export class ReservationService extends BaseService<Reservation> {
   private companyService = inject(CompanyService);
+  private extensionService = inject(ExtensionService);
   private productService = inject(ProductService);
 
   constructor() {
@@ -136,9 +139,12 @@ export class ReservationService extends BaseService<Reservation> {
   async prepareSave(original: Reservation | null, edited: Reservation): Promise<PreparedReservationWrite> {
     const by = this.requester();
     const products = await this.products(original, edited);
-    const fulfillment = original?.id
-      ? original.fulfillment
-      : initialFulfillment(edited, products.find((p) => p.id === edited.productId) ?? null, by);
+    let fulfillment: Fulfillment = original?.fulfillment as Fulfillment;
+    if (!original?.id) {
+      const product = products.find((p) => p.id === edited.productId) ?? null;
+      const needsDispatch = await this.extensionService.productNeedsDispatch(product);
+      fulfillment = initialFulfillment(edited, product, by, needsDispatch);
+    }
     const decision = needsConfirmation({
       original,
       edited,

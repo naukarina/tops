@@ -164,6 +164,54 @@ export class TripService extends BaseService<Trip> {
     return ref.id;
   }
 
+  /**
+   * Creates several trips (e.g. accepted suggestions) with their reservations
+   * in one batch: either all trips are created or none. No driver or vehicle yet.
+   */
+  async createTrips(
+    date: Timestamp,
+    drafts: { name: string | null; startTime: string | null; reservations: Reservation[] }[],
+  ): Promise<void> {
+    const ops: BatchWriteOp[] = [];
+    for (const draft of drafts) {
+      const ref = this.newRef();
+      const details: TripDetails = {
+        name: draft.name,
+        startTime: draft.startTime,
+        endTime: null,
+        vehicleId: null,
+        vehicleName: null,
+        vehicleCapacity: null,
+        driverId: null,
+        driverName: null,
+        driverPhone: null,
+        guideId: null,
+        guideName: null,
+        guidePhone: null,
+        remarks: null,
+      };
+      const trip = { ...details, date, id: ref.id, status: TripStatus.PLANNED } as Trip;
+      for (const r of draft.reservations) {
+        const problem = tripAssignProblem(r, trip);
+        if (problem) throw new Error(`${r.guestName ?? r.id}: ${problem}`);
+      }
+      ops.push(
+        this.createOp(
+          {
+            ...details,
+            date,
+            reservationIds: draft.reservations.map((r) => r.id),
+            totalPax: draft.reservations.reduce((sum, r) => sum + paxOf(r), 0),
+            status: TripStatus.PLANNED,
+          },
+          ref,
+        ),
+        ...draft.reservations.map((r) => this.reservationOnTripOp(r, trip)),
+      );
+    }
+    await this.commitBatch(ops);
+  }
+
   /** Puts reservations on the trip, at `index` (default: the end). */
   async addReservations(trip: Trip, reservations: Reservation[], all: Reservation[], index?: number): Promise<void> {
     const toAdd = reservations.filter((r) => !trip.reservationIds.includes(r.id));

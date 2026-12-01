@@ -71,7 +71,9 @@ export class AppComponent implements OnInit {
       const newUrl = url + (routeURL ? `/${routeURL}` : '');
 
       const breadcrumbLabel = child.snapshot.data['breadcrumb'];
-      if (breadcrumbLabel) {
+      // An empty-path child inherits its parent's data: skip it so the same crumb is not added twice.
+      const duplicate = breadcrumbs.length > 0 && breadcrumbs[breadcrumbs.length - 1].url === newUrl;
+      if (breadcrumbLabel && !duplicate) {
         breadcrumbs.push({ label: breadcrumbLabel, url: newUrl });
       }
 

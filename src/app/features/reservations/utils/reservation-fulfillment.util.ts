@@ -42,13 +42,18 @@ export function newFulfillment(
 }
 
 /**
- * Fulfillment of a new reservation: accommodation goes to the hotel, other
- * services follow the product default, everything else waits for dispatch.
+ * Fulfillment of a new reservation:
+ * 1. accommodation goes to the hotel;
+ * 2. the product's own default (Product.defaultFulfillment), if set;
+ * 3. products an enabled extension can hand to its supplier (e.g. paired with
+ *    an ATS product) wait on the Dispatch page;
+ * 4. everything else goes straight to own planning.
  */
 export function initialFulfillment(
   r: Pick<Reservation, 'type' | 'hotelName'>,
   product: Product | null,
   by: Assigner,
+  needsDispatch = false,
 ): Fulfillment {
   if (r.type === ReservationType.ACCOMMODATION) {
     return newFulfillment(FulfillmentMode.SUPPLIER, { id: null, name: r.hotelName }, by);
@@ -64,7 +69,8 @@ export function initialFulfillment(
       by,
     );
   }
-  return newFulfillment(FulfillmentMode.UNASSIGNED);
+  if (needsDispatch) return newFulfillment(FulfillmentMode.UNASSIGNED);
+  return newFulfillment(FulfillmentMode.SELF, null, by);
 }
 
 /** Reservations saved before fulfillment existed count as not assigned. */

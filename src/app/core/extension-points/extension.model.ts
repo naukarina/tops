@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 
 import { CompanyExtensionConfig } from '../models/company.model';
 import { Reservation } from '../../features/reservations/models/reservation.model';
+import { Product } from '../../features/products/models/product.model';
 
 /**
  * Extension points: the only places where optional, customer-specific code
@@ -40,6 +41,14 @@ export interface AppExtension {
 
   dispatchAction?: () => Promise<Type<DispatchActionHandler>>;
   productPanel?: () => Promise<ProductPanelComponent>;
+
+  /**
+   * New reservations of this product wait on the Dispatch page instead of
+   * going straight to own planning, e.g. because the extension's supplier
+   * can plan them (a product paired with an ATS product). Keep it cheap and
+   * synchronous: it only looks at the product.
+   */
+  productNeedsDispatch?: (product: Product) => boolean;
 
   /** Pages of the extension, mounted under /ext/<key>/ and only reachable when enabled. */
   routes?: Routes;

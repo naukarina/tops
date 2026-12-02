@@ -2,8 +2,28 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
-import { map, switchMap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, combineLatest, firstValueFrom } from 'rxjs';
+import { map, shareReplay, switchMap } from 'rxjs/operators';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
+import { ItemService } from '../../items/services/item.service';
+import { Product } from '../../products/models/product.model';
+import { ProductService } from '../../products/services/product.service';
+import {
+  ItemCatalog,
+  ItemChoiceSlot,
+  buildItemCatalog,
+  itemChoiceSlots,
+  itemCostOn,
+  openSlots,
+} from '../../reservations/utils/item-choice.util';
+import {
+  ItemChoiceDialogComponent,
+  ItemChoiceDialogData,
+  ItemChoiceDialogResult,
+  ItemChoiceDialogSlot,
+} from '../item-choice-dialog/item-choice-dialog';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -65,6 +85,10 @@ export interface OperationsRow {
   // Why "Plan ourselves" is not possible, or null when it is.
   selfProblem: string | null;
   extensionActions: RowAction[];
+  // Virtual items of the product and the real items chosen for them.
+  itemSlots: ItemChoiceSlot[];
+  openItems: number; // virtual items with options but no choice yet
+  itemSummary: string; // e.g. "Lunch: Chamarel"
 }
 
 interface Filters {
@@ -72,6 +96,12 @@ interface Filters {
   planner: PlannerFilter;
   search: string;
   hideCancelled: boolean;
+  openItemsOnly: boolean; // only reservations with items still to choose
+}
+
+interface Catalog {
+  products: Map<string, Product>;
+  items: ItemCatalog;
 }
 
 function addDays(date: Date, days: number): Date {
@@ -90,6 +120,7 @@ function addDays(date: Date, days: number): Date {
     MatButtonModule,
     MatCheckboxModule,
     MatDatepickerModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -108,6 +139,22 @@ export class OperationsPageComponent {
   private reservationService = inject(ReservationService);
   private extensionService = inject(ExtensionService);
   private notificationService = inject(NotificationService);
+  private productService = inject(ProductService);
+  private itemService = inject(ItemService);
+  private dialog = inject(MatDialog);
+  private baseCurrency = inject(CompanySettingsService).baseCurrency;
+
+  /** Products and items, for virtual item choices. */
+  private catalog$: Observable<Catalog> = combineLatest([
+    this.productService.getAll(),
+    this.itemService.getAll(),
+  ]).pipe(
+    map(([products, items]) => ({
+      products: new Map(products.map((p) => [p.id, p])),
+      items: buildItemCatalog(items),
+    })),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
 
   readonly feature = OPERATIONS_FEATURE;
   readonly columns = [
@@ -116,6 +163,7 @@ export class OperationsPageComponent {
     'type',
     'guest',
     'service',
+    'items',
     'flight',
     'pax',
     'status',
@@ -144,7 +192,7 @@ export class OperationsPageComponent {
     to: this.toDate,
   });
 
-  filters: Filters = { types: [], planner: 'ALL', search: '', hideCancelled: true };
+  filters: Filters = { types: [], planner: 'ALL', search: '', hideCancelled: true, openItemsOnly: false };
   private filters$ = new BehaviorSubject<Filters>(this.filters);
 
   // --- Selection and progress ---
@@ -155,9 +203,10 @@ export class OperationsPageComponent {
   private allRows$: Observable<OperationsRow[]> = combineLatest([
     this.range$.pipe(switchMap(({ from, to }) => this.reservationService.getByDateRange(from, to))),
     this.extensionService.dispatchActions$,
+    this.catalog$,
   ]).pipe(
-    switchMap(async ([reservations, actions]) =>
-      (await Promise.all(reservations.map((r) => this.toRow(r, actions)))).sort(
+    switchMap(async ([reservations, actions, catalog]) =>
+      (await Promise.all(reservations.map((r) => this.toRow(r, actions, catalog)))).sort(
         (a, b) => (a.start?.getTime() ?? Infinity) - (b.start?.getTime() ?? Infinity),
       ),
     ),
@@ -193,6 +242,82 @@ export class OperationsPageComponent {
 
   onFiltersChange(): void {
     this.filters$.next({ ...this.filters });
+  }
+
+  // --- Item choices (virtual item → real item) ---
+
+  async chooseItems(row: OperationsRow): Promise<void> {
+    await this.openItemChoice([row]);
+  }
+
+  async bulkChooseItems(rows: OperationsRow[]): Promise<void> {
+    const targets = this.selectedRows(rows).filter((r) => r.itemSlots.length > 0 && !r.cancelled);
+    if (targets.length === 0) {
+      this.notificationService.showError('None of the selected reservations has items to choose.');
+      return;
+    }
+    await this.openItemChoice(targets);
+  }
+
+  itemChoiceCount(rows: OperationsRow[]): number {
+    return this.selectedRows(rows).filter((r) => r.itemSlots.length > 0 && !r.cancelled).length;
+  }
+
+  /** One dialog for one or many reservations; a choice applies to every reservation that has that virtual item. */
+  private async openItemChoice(targets: OperationsRow[]): Promise<void> {
+    const bySlot = new Map<string, ItemChoiceDialogSlot>();
+    for (const row of targets) {
+      for (const slot of row.itemSlots) {
+        const current = slot.choice?.itemId ?? null;
+        const existing = bySlot.get(slot.virtual.id);
+        if (!existing) {
+          bySlot.set(slot.virtual.id, { virtual: slot.virtual, options: slot.options, current, appliesTo: 1 });
+        } else {
+          existing.appliesTo++;
+          if (existing.current !== current) existing.current = 'MIXED';
+        }
+      }
+    }
+    const data: ItemChoiceDialogData = {
+      reservationCount: targets.length,
+      serviceDate: targets[0].start,
+      baseCurrency: this.baseCurrency,
+      slots: [...bySlot.values()].sort((a, b) => a.virtual.name.localeCompare(b.virtual.name)),
+    };
+    const result: ItemChoiceDialogResult | undefined = await firstValueFrom(
+      this.dialog.open(ItemChoiceDialogComponent, { data }).afterClosed(),
+    );
+    if (!result || result.size === 0) return;
+
+    const decisions = new Map(
+      [...result.entries()].map(([virtualId, item]) => [
+        virtualId,
+        item
+          ? {
+              id: item.id,
+              name: item.name,
+              partnerId: item.partnerId ?? null,
+              partnerName: item.partnerName ?? null,
+              costOn: (d: Date | null) => itemCostOn(item, d),
+            }
+          : null,
+      ]),
+    );
+    this.bulkRunning = true;
+    try {
+      const changed = await this.reservationService.setItemChoices(
+        targets.map((row) => ({
+          reservation: row.reservation,
+          virtualItems: row.itemSlots.map((s) => ({ id: s.virtual.id, name: s.virtual.name })),
+        })),
+        decisions,
+      );
+      this.notificationService.showSuccess(`Items saved on ${changed} reservation(s).`);
+    } catch (error: any) {
+      this.notificationService.showError(error?.message || 'Saving the items failed.');
+    } finally {
+      this.bulkRunning = false;
+    }
   }
 
   // --- Selection ---
@@ -332,6 +457,7 @@ export class OperationsPageComponent {
     if (f.hideCancelled && row.cancelled) return false;
     if (f.types.length > 0 && !f.types.includes(row.reservation.type)) return false;
     if (f.planner !== 'ALL' && row.mode !== f.planner) return false;
+    if (f.openItemsOnly && row.openItems === 0) return false;
     const search = f.search.trim().toLowerCase();
     if (search) {
       const r = row.reservation;
@@ -344,7 +470,12 @@ export class OperationsPageComponent {
     return true;
   }
 
-  private async toRow(r: Reservation, actions: ActiveDispatchAction[]): Promise<OperationsRow> {
+  private async toRow(r: Reservation, actions: ActiveDispatchAction[], catalog: Catalog): Promise<OperationsRow> {
+    const itemSlots = itemChoiceSlots(r, catalog.products.get(r.productId ?? ''), catalog.items);
+    const itemSummary = itemSlots
+      .filter((s) => s.choice?.itemName)
+      .map((s) => `${s.virtual.name}: ${s.choice!.itemName}`)
+      .join(' · ');
     const mode = fulfillmentMode(r);
     const cancelled = r.status === ReservationStatus.CANCELLED;
     const selfProblem = cancelled
@@ -376,6 +507,9 @@ export class OperationsPageComponent {
       pending: hasPendingChange(r),
       selfProblem,
       extensionActions,
+      itemSlots,
+      openItems: cancelled ? 0 : openSlots(itemSlots).length,
+      itemSummary,
     };
   }
 }

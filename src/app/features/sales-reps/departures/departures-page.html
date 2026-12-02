@@ -1,0 +1,98 @@
+<app-list-page>
+    <div class="page-header">
+        <div>
+            <h2>Departure letters</h2>
+            <p class="hint">Departures of the day: the letter telling each guest when they are picked up.</p>
+        </div>
+        <div class="tools">
+            <button mat-icon-button type="button" (click)="shift(-1)" aria-label="Previous day"><mat-icon>chevron_left</mat-icon></button>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
+                <mat-label>Departure day</mat-label>
+                <input matInput [matDatepicker]="picker" [ngModel]="date" (dateChange)="setDate($event.value)" />
+                <mat-datepicker-toggle matIconSuffix [for]="picker" />
+                <mat-datepicker #picker />
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="shift(1)" aria-label="Next day"><mat-icon>chevron_right</mat-icon></button>
+            <a mat-stroked-button routerLink="/sales-reps/meetings"><mat-icon>flight_land</mat-icon> Welcome meetings</a>
+        </div>
+    </div>
+
+    @if (vm$ | async; as vm) {
+    <div class="counts">
+        <span class="count">{{ vm.rows.length }} departure(s)</span>
+        <span class="count">{{ vm.delivered }} letter(s) delivered</span>
+        @if (vm.missingPickup) {
+        <span class="count missing">{{ vm.missingPickup }} without pickup time: plan them first</span>
+        }
+    </div>
+
+    <div class="bulk">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rep">
+            <mat-label>Language</mat-label>
+            <mat-select [(ngModel)]="bulkLanguage">
+                @for (l of languages; track l.value) {
+                <mat-option [value]="l.value">{{ l.label }}</mat-option>
+                }
+            </mat-select>
+        </mat-form-field>
+        <button mat-stroked-button type="button" [disabled]="busy || selected.size === 0"
+            (click)="setLanguage(selectedRows(vm.rows), bulkLanguage)">
+            Set for selected ({{ selected.size }})
+        </button>
+        <button mat-stroked-button type="button" [disabled]="busy || selected.size === 0"
+            (click)="markDelivered(selectedRows(vm.rows), true)">
+            <mat-icon>mark_email_read</mat-icon> Mark delivered
+        </button>
+        <button mat-flat-button color="primary" type="button" [disabled]="vm.rows.length === 0"
+            (click)="printLetters(selected.size ? selectedRows(vm.rows) : vm.rows)">
+            <mat-icon>print</mat-icon> Print letters{{ selected.size ? ' (selected)' : '' }}
+        </button>
+    </div>
+
+    <table class="grid">
+        <tr>
+            <th class="check">
+                <mat-checkbox [checked]="vm.rows.length > 0 && selected.size === vm.rows.length"
+                    [indeterminate]="selected.size > 0 && selected.size < vm.rows.length" (change)="toggleAll(vm.rows)" />
+            </th>
+            <th>Pickup</th><th>Guest</th><th>Hotel</th><th>Flight</th><th>Language</th><th>Remarks on letter</th><th>Letter</th>
+        </tr>
+        @for (row of vm.rows; track row.reservation.id) {
+        <tr [class.selected]="selected.has(row.reservation.id)">
+            <td class="check"><mat-checkbox [checked]="selected.has(row.reservation.id)" (change)="toggle(row.reservation.id)" /></td>
+            <td class="nowrap">
+                @if (row.pickupTime) { <strong>{{ row.pickupTime }}</strong> } @else { <span class="missing">not set</span> }
+            </td>
+            <td>{{ row.reservation.guestName || '—' }}</td>
+            <td>{{ row.reservation.fromLocation || '—' }}<div class="sub">{{ row.repName || '' }}</div></td>
+            <td class="nowrap">{{ row.reservation.flightNumber || '—' }} {{ row.reservation.flightTime }}</td>
+            <td>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="lang">
+                    <mat-select [value]="row.letter.language" (selectionChange)="setLanguage([row], $event.value)">
+                        @for (l of languages; track l.value) {
+                        <mat-option [value]="l.value">{{ l.value }}</mat-option>
+                        }
+                    </mat-select>
+                </mat-form-field>
+            </td>
+            <td>
+                <input class="remarks" [value]="row.letter.remarks ?? ''" placeholder="e.g. Late check-out until 14:00"
+                    (change)="setRemarks(row, $any($event.target).value)" />
+            </td>
+            <td class="nowrap">
+                @if (row.letter.deliveredAt) {
+                <span class="ok">Delivered</span>
+                <button mat-icon-button type="button" (click)="markDelivered([row], false)" title="Mark not delivered">
+                    <mat-icon>undo</mat-icon>
+                </button>
+                } @else {
+                <span class="sub">Not delivered</span>
+                }
+            </td>
+        </tr>
+        } @empty {
+        <tr><td colspan="8" class="empty">No departures on this day.</td></tr>
+        }
+    </table>
+    }
+</app-list-page>

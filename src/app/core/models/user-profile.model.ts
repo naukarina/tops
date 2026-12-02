@@ -27,4 +27,6 @@ export interface UserProfile extends BaseDocument {
   b2bMerchantId?: number | null;
   b2bExternalMerchantId?: string | null;
   b2bMerchantName?: string | null;
+  // Sales reps (roles contains 'salesrep'): their phone for guest letters.
+  phone?: string | null;
 }

@@ -1,0 +1,211 @@
+<app-list-page>
+    <div class="page-header">
+        <div>
+            <h2>Sales reps</h2>
+            <p class="hint">Bookings sold at the hotels, payments collected, expenses and hand-overs to the office.</p>
+        </div>
+        @if (reps$ | async; as reps) {
+        <div class="header-actions">
+            @if (reps.length > 1) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rep-select">
+                <mat-label>Sales rep</mat-label>
+                <mat-select [value]="repId$.value" (selectionChange)="selectRep($event.value)">
+                    @for (r of reps; track r.id) {
+                    <mat-option [value]="r.id">{{ r.displayName }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            } @else if (reps.length === 1) {
+            <strong>{{ reps[0].displayName }}</strong>
+            }
+            <a mat-flat-button color="primary" routerLink="/sales-orders/new" [queryParams]="{ category: 'SALESREP' }">
+                <mat-icon>add</mat-icon>
+                New booking
+            </a>
+            <a mat-stroked-button routerLink="/sales-reps/meetings">
+                <mat-icon>flight_land</mat-icon>
+                Welcome meetings
+            </a>
+            <a mat-stroked-button routerLink="/sales-reps/departures">
+                <mat-icon>flight_takeoff</mat-icon>
+                Departure letters
+            </a>
+            @if (isAdmin) {
+            <a mat-stroked-button routerLink="/sales-reps/hotels">
+                <mat-icon>hotel</mat-icon>
+                Hotels per rep
+            </a>
+            }
+        </div>
+        }
+    </div>
+
+    @if (reps$ | async; as reps) {
+    @if (reps.length === 0) {
+    <p class="empty pad">
+        No sales reps yet. Give users the role <code>salesrep</code> (users/&#123;uid&#125;.roles) to make them sales reps.
+    </p>
+    }
+
+    @if (vm$ | async; as vm) {
+    <mat-tab-group animationDuration="0ms" class="tabs">
+        <!-- Bookings -->
+        <mat-tab [label]="'Bookings (' + vm.bookings.length + ')'">
+            <div class="tab-body">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+                    <mat-label>Search</mat-label>
+                    <mat-icon matIconPrefix>search</mat-icon>
+                    <input matInput [(ngModel)]="search" placeholder="Guest, order number, file ref…" />
+                </mat-form-field>
+                <table class="grid">
+                    <tr>
+                        <th>Order</th><th>Created</th><th>Guest</th><th>Status</th>
+                        <th class="num">Total</th><th class="num">Paid</th><th>Payment</th>
+                    </tr>
+                    @for (b of filteredBookings(vm); track b.order.id) {
+                    <tr>
+                        <td>
+                            <a [routerLink]="['/sales-orders', 'edit', b.order.id]">
+                                {{ b.order.orderNumber > 0 ? '#' + b.order.orderNumber : 'new' }}
+                            </a>
+                        </td>
+                        <td>{{ $any(b.order.createdAt)?.toDate?.() | date: 'dd MMM yyyy' }}</td>
+                        <td>{{ b.order.guestName || '—' }}</td>
+                        <td>{{ b.order.status }}</td>
+                        <td class="num">{{ b.order.currencyName }} {{ b.summary.total | number: '1.2-2' }}</td>
+                        <td class="num">{{ b.summary.paid | number: '1.2-2' }}</td>
+                        <td>
+                            <span class="state" [class]="'state s-' + b.summary.state.toLowerCase()">
+                                {{ stateLabels[b.summary.state] }}
+                            </span>
+                            @if (b.summary.warnings.length) {
+                            <mat-icon class="warn" [title]="b.summary.warnings.join('\n')">warning</mat-icon>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="7" class="empty">No bookings.</td></tr>
+                    }
+                </table>
+            </div>
+        </mat-tab>
+
+        <!-- Expenses -->
+        <mat-tab [label]="'Expenses (' + vm.expenses.length + ')'">
+            <div class="tab-body">
+                <button mat-stroked-button type="button" [disabled]="busy" (click)="addExpense(reps)">
+                    <mat-icon>add</mat-icon> Add expense
+                </button>
+                <table class="grid">
+                    <tr>
+                        <th>Date</th><th>Category</th><th class="num">Amount</th><th>Paid to</th><th>Remarks</th><th>Status</th><th></th>
+                    </tr>
+                    @for (e of vm.expenses; track e.id) {
+                    <tr>
+                        <td>{{ e.date.toDate() | date: 'dd MMM yyyy' }}</td>
+                        <td>{{ expenseLabels[e.category] }}</td>
+                        <td class="num">{{ e.currencyName }} {{ e.amount | number: '1.2-2' }}</td>
+                        <td>{{ e.partnerName || '' }}</td>
+                        <td>{{ e.remarks || '' }}</td>
+                        <td>{{ e.remittanceId ? 'Remitted' : 'Open' }}</td>
+                        <td class="actions">
+                            @if (!e.remittanceId) {
+                            <button mat-icon-button type="button" (click)="editExpense(e, reps)" aria-label="Edit"><mat-icon>edit</mat-icon></button>
+                            <button mat-icon-button type="button" color="warn" (click)="deleteExpense(e)" aria-label="Delete"><mat-icon>delete</mat-icon></button>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="7" class="empty">No expenses.</td></tr>
+                    }
+                </table>
+            </div>
+        </mat-tab>
+
+        <!-- Reconciliation -->
+        <mat-tab [label]="'To hand over (' + vm.groups.length + ')'">
+            <div class="tab-body">
+                <p class="hint">
+                    Payments not handed over yet, by method and currency. Tick what is handed over (and, for cash, the
+                    expenses paid out of it), then create the remittance. Open total ≈ {{ baseCurrency }}
+                    {{ vm.openTotalBase | number: '1.2-2' }}.
+                </p>
+                @for (g of vm.groups; track g.key) {
+                <div class="group">
+                    <div class="group-head">
+                        <mat-checkbox [checked]="groupSelectedCount(g) === g.payments.length"
+                            [indeterminate]="groupSelectedCount(g) > 0 && groupSelectedCount(g) < g.payments.length"
+                            (change)="toggleGroup(g)" />
+                        <strong>{{ methodLabels[g.method] }} · {{ g.currencyName }}</strong>
+                        <span class="spacer"></span>
+                        <span>Selected: {{ g.currencyName }} {{ groupSelectedTotal(g) | number: '1.2-2' }}</span>
+                        <button mat-flat-button color="primary" type="button"
+                            [disabled]="busy || groupSelectedCount(g) === 0" (click)="remit(g, reps)">
+                            <mat-icon>outbox</mat-icon> Hand over
+                        </button>
+                    </div>
+                    <table class="grid">
+                        @for (p of g.payments; track p.id) {
+                        <tr>
+                            <td class="check"><mat-checkbox [checked]="selectedPayments.has(p.id)" (change)="togglePayment(p.id)" /></td>
+                            <td>{{ p.paidAt.toDate() | date: 'dd MMM' }}</td>
+                            <td>
+                                <a [routerLink]="['/sales-orders', 'edit', p.salesOrderId]">
+                                    {{ p.orderNumber ? '#' + p.orderNumber : 'order' }}
+                                </a>
+                                · {{ p.guestName || '' }}
+                            </td>
+                            <td>{{ p.batchNumber || '' }}</td>
+                            <td class="num" [class.refund]="p.amount < 0">{{ p.amount | number: '1.2-2' }}</td>
+                        </tr>
+                        }
+                        @for (e of g.expenses; track e.id) {
+                        <tr class="expense-row">
+                            <td class="check"><mat-checkbox [checked]="selectedExpenses.has(e.id)" (change)="toggleExpense(e.id)" /></td>
+                            <td>{{ e.date.toDate() | date: 'dd MMM' }}</td>
+                            <td>Expense · {{ expenseLabels[e.category] }} {{ e.partnerName ? '· ' + e.partnerName : '' }}</td>
+                            <td>{{ e.remarks || '' }}</td>
+                            <td class="num refund">−{{ e.amount | number: '1.2-2' }}</td>
+                        </tr>
+                        }
+                    </table>
+                </div>
+                } @empty {
+                <p class="empty">Everything is handed over.</p>
+                }
+            </div>
+        </mat-tab>
+
+        <!-- Remittances -->
+        <mat-tab [label]="'Remittances (' + vm.remittances.length + ')'">
+            <div class="tab-body">
+                <table class="grid">
+                    <tr>
+                        <th>Date</th><th>Method</th><th class="num">Payments</th><th class="num">Expenses</th>
+                        <th class="num">Handed over</th><th>Remarks</th><th></th>
+                    </tr>
+                    @for (r of vm.remittances; track r.id) {
+                    <tr>
+                        <td>{{ r.remittedAt.toDate() | date: 'dd MMM yyyy, HH:mm' }}</td>
+                        <td>{{ methodLabels[r.method] }}</td>
+                        <td class="num">{{ r.currencyName }} {{ r.paymentsTotal | number: '1.2-2' }} ({{ r.paymentIds.length }})</td>
+                        <td class="num">{{ r.expensesTotal | number: '1.2-2' }} ({{ r.expenseIds.length }})</td>
+                        <td class="num"><strong>{{ r.currencyName }} {{ r.amount | number: '1.2-2' }}</strong></td>
+                        <td>{{ r.remarks || '' }}</td>
+                        <td class="actions">
+                            @if (isAdmin) {
+                            <button mat-icon-button type="button" [disabled]="busy" (click)="undoRemittance(r)"
+                                title="Undo remittance"><mat-icon>undo</mat-icon></button>
+                            }
+                        </td>
+                    </tr>
+                    } @empty {
+                    <tr><td colspan="7" class="empty">No remittances yet.</td></tr>
+                    }
+                </table>
+            </div>
+        </mat-tab>
+    </mat-tab-group>
+    }
+    }
+</app-list-page>

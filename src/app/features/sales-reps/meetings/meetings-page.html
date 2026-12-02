@@ -1,0 +1,107 @@
+<app-list-page>
+    <div class="page-header">
+        <div>
+            <h2>Welcome meetings</h2>
+            <p class="hint">Arrivals of the day: who welcomes each guest, when and where, and the welcome letters.</p>
+        </div>
+        <div class="tools">
+            <button mat-icon-button type="button" (click)="shift(-1)" aria-label="Previous day"><mat-icon>chevron_left</mat-icon></button>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
+                <mat-label>Arrival day</mat-label>
+                <input matInput [matDatepicker]="picker" [ngModel]="date" (dateChange)="setDate($event.value)" />
+                <mat-datepicker-toggle matIconSuffix [for]="picker" />
+                <mat-datepicker #picker />
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="shift(1)" aria-label="Next day"><mat-icon>chevron_right</mat-icon></button>
+            @if (isAdmin) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rep">
+                <mat-label>Sales rep</mat-label>
+                <mat-select [(ngModel)]="repFilter" (selectionChange)="refresh()">
+                    <mat-option value="ALL">All</mat-option>
+                    <mat-option value="NONE">Without sales rep</mat-option>
+                    @for (r of reps; track r.id) {
+                    <mat-option [value]="r.id">{{ r.displayName }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            }
+            <a mat-stroked-button routerLink="/sales-reps/departures"><mat-icon>flight_takeoff</mat-icon> Departure letters</a>
+        </div>
+    </div>
+
+    @if (vm$ | async; as vm) {
+    <div class="counts">
+        @for (c of vm.counts; track c.name) {
+        <span class="count" [class.missing]="c.name === 'No sales rep'">
+            {{ c.name }}: {{ c.withMeeting }}/{{ c.arrivals }} with meeting
+        </span>
+        }
+    </div>
+
+    <div class="bulk">
+        @if (isAdmin && vm.withoutRep > 0) {
+        <button mat-stroked-button type="button" [disabled]="busy" (click)="assignHotelReps(vm.allRows)">
+            <mat-icon>hotel</mat-icon> Assign hotel reps ({{ vm.withoutRep }})
+        </button>
+        }
+        <button mat-stroked-button type="button" [disabled]="busy || selected.size === 0"
+            (click)="editMeeting(selectedRows(vm.rows))">
+            <mat-icon>event</mat-icon> Set meeting for selected ({{ selected.size }})
+        </button>
+        <button mat-flat-button color="primary" type="button"
+            (click)="printLetters(selected.size ? selectedRows(vm.rows) : vm.rows)">
+            <mat-icon>print</mat-icon> Welcome letters{{ selected.size ? ' (selected)' : '' }}
+        </button>
+    </div>
+
+    <table class="grid">
+        <tr>
+            <th class="check">
+                <mat-checkbox [checked]="vm.rows.length > 0 && selected.size === vm.rows.length"
+                    [indeterminate]="selected.size > 0 && selected.size < vm.rows.length" (change)="toggleAll(vm.rows)" />
+            </th>
+            <th>Flight</th><th>Guest</th><th>Hotel</th><th>Pax</th><th>Sales rep</th><th>Meeting</th><th></th>
+        </tr>
+        @for (row of vm.rows; track row.reservation.id) {
+        <tr [class.selected]="selected.has(row.reservation.id)">
+            <td class="check"><mat-checkbox [checked]="selected.has(row.reservation.id)" (change)="toggle(row.reservation.id)" /></td>
+            <td class="nowrap">{{ row.reservation.flightNumber || '—' }} {{ row.reservation.flightTime }}</td>
+            <td>{{ row.reservation.guestName || '—' }}</td>
+            <td>{{ row.reservation.toLocation || '—' }}</td>
+            <td class="nowrap">{{ row.reservation.pax?.adult ?? 0 }}/{{ row.reservation.pax?.child ?? 0 }}/{{ row.reservation.pax?.infant ?? 0 }}</td>
+            <td>
+                @if (isAdmin) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="rep-cell">
+                    <mat-select [value]="row.meeting?.salesRepUserId ?? null" (selectionChange)="setRep(row, $event.value)">
+                        <mat-option [value]="null">None</mat-option>
+                        @for (r of reps; track r.id) {
+                        <mat-option [value]="r.id">
+                            {{ r.displayName }}{{ r.id === row.suggestedRepId ? ' (hotel)' : '' }}
+                        </mat-option>
+                        }
+                    </mat-select>
+                </mat-form-field>
+                } @else {
+                {{ row.meeting?.salesRepName || '—' }}
+                }
+            </td>
+            <td>
+                @if (row.meeting?.date && row.meeting?.time) {
+                <span class="ok">{{ row.meeting?.date?.toDate() | date: 'EEE dd MMM' }} {{ row.meeting?.time }}</span>
+                <div class="sub">{{ row.meeting?.location }} · {{ row.meeting?.language }}</div>
+                } @else {
+                <span class="missing">No meeting</span>
+                }
+            </td>
+            <td class="actions">
+                <button mat-icon-button type="button" (click)="editMeeting([row])" aria-label="Edit meeting">
+                    <mat-icon>edit_calendar</mat-icon>
+                </button>
+            </td>
+        </tr>
+        } @empty {
+        <tr><td colspan="8" class="empty">No arrivals on this day{{ repFilter !== 'ALL' ? ' for this filter' : '' }}.</td></tr>
+        }
+    </table>
+    }
+</app-list-page>

@@ -223,6 +223,103 @@ export const routes: Routes = [
           ),
         data: { breadcrumb: 'Edit' },
       },
+      {
+        // Printable: no header or side menu.
+        path: ':id/invoice',
+        loadComponent: () =>
+          import('./features/sales-orders/pages/sales-order-print/sales-order-print').then(
+            (m) => m.SalesOrderPrintComponent,
+          ),
+        data: { breadcrumb: 'Invoice', doc: 'invoice', showHeader: false, showSidenav: false },
+      },
+      {
+        path: ':id/credit-note/:creditNoteId',
+        loadComponent: () =>
+          import('./features/credit-notes/credit-note-print/credit-note-print').then(
+            (m) => m.CreditNotePrintComponent,
+          ),
+        data: { breadcrumb: 'Credit note', showHeader: false, showSidenav: false },
+      },
+      {
+        path: ':id/vouchers',
+        loadComponent: () =>
+          import('./features/sales-orders/pages/sales-order-print/sales-order-print').then(
+            (m) => m.SalesOrderPrintComponent,
+          ),
+        data: { breadcrumb: 'Vouchers', doc: 'vouchers', showHeader: false, showSidenav: false },
+      },
+    ],
+  },
+  {
+    // Sales reps: bookings, payments, expenses, hand-overs. Feature key 'sales-reps'
+    // ('user' for reps, 'admin' to manage every rep and the hotel assignment).
+    path: 'sales-reps',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Sales reps' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('sales-reps', 'user')],
+        loadComponent: () =>
+          import('./features/sales-reps/sales-rep-page/sales-rep-page').then(
+            (m) => m.SalesRepPageComponent,
+          ),
+      },
+      {
+        path: 'meetings',
+        canActivate: [featureGuard('sales-reps', 'user')],
+        loadComponent: () =>
+          import('./features/sales-reps/meetings/meetings-page').then((m) => m.MeetingsPageComponent),
+        data: { breadcrumb: 'Welcome meetings' },
+      },
+      {
+        path: 'departures',
+        canActivate: [featureGuard('sales-reps', 'user')],
+        loadComponent: () =>
+          import('./features/sales-reps/departures/departures-page').then(
+            (m) => m.DeparturesPageComponent,
+          ),
+        data: { breadcrumb: 'Departure letters' },
+      },
+      {
+        // Printable letters: no header or side menu.
+        path: 'letters/:kind',
+        canActivate: [featureGuard('sales-reps', 'user')],
+        loadComponent: () =>
+          import('./features/sales-reps/letters/letters-print').then((m) => m.LettersPrintComponent),
+        data: { breadcrumb: 'Letters', showHeader: false, showSidenav: false },
+      },
+      {
+        path: 'hotels',
+        canActivate: [featureGuard('sales-reps', 'admin')],
+        loadComponent: () =>
+          import('./features/sales-reps/hotel-assignment/hotel-assignment').then(
+            (m) => m.HotelAssignmentComponent,
+          ),
+        data: { breadcrumb: 'Hotels per rep' },
+      },
+    ],
+  },
+  // --- Airport desk (feature key: airport) ---
+  {
+    path: 'airport',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Airport desk' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('airport', 'readonly')],
+        loadComponent: () =>
+          import('./features/airport/airport-page/airport-page').then((m) => m.AirportPageComponent),
+      },
+      {
+        // Printable sheet / name boards: no header or side menu.
+        path: 'print',
+        canActivate: [featureGuard('airport', 'readonly')],
+        loadComponent: () =>
+          import('./features/airport/airport-print/airport-print').then((m) => m.AirportPrintComponent),
+        data: { breadcrumb: 'Print', showHeader: false, showSidenav: false },
+      },
     ],
   },
   // --- Own planning (feature keys: planning, vehicles, drivers) ---

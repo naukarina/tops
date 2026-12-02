@@ -7,6 +7,20 @@
         </div>
         }
         <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()">
+            @if (isSalesRepOrder) {
+            <div class="form-row">
+                <mat-form-field appearance="outline">
+                    <mat-label>Sales rep</mat-label>
+                    <mat-select [value]="salesRepUserId" (selectionChange)="salesRepUserId = $event.value"
+                        [disabled]="isLocked">
+                        @for (rep of salesReps$ | async; track rep.id) {
+                        <mat-option [value]="rep.id">{{ rep.displayName }}</mat-option>
+                        }
+                    </mat-select>
+                    <mat-hint>Sales-rep booking: priced with the sales-rep pricelist</mat-hint>
+                </mat-form-field>
+            </div>
+            }
             <div class="form-row">
                 <app-searchable-select label="Paid by" formControlName="partnerId" [options]="partners$"
                     [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
@@ -93,6 +107,10 @@
                 <textarea matInput formControlName="remarks"></textarea>
             </mat-form-field>
         </form>
+
+        @if (order) {
+        <app-sales-order-payments [order]="order" />
+        }
     </div>
     <div form-actions class="order-actions">
         <button mat-stroked-button type="button" routerLink="/sales-orders">

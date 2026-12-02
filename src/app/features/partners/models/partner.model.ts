@@ -39,4 +39,7 @@ export interface Partner extends BaseDocument {
   apiCode?: string;
   // SUPPLIER that plans transfers for us (e.g. ATS): offered on the dispatch page.
   plansTransfers?: boolean;
+  // HOTEL: the sales rep who looks after guests at this hotel.
+  salesRepUserId?: string | null;
+  salesRepName?: string | null;
 }

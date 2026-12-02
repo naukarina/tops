@@ -19,6 +19,9 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { CurrencyName } from '../../../../core/models/currency.model';
 import { CompanySettingsService } from '../../../../core/services/company-settings.service';
 import { BatchWriteOp } from '../../../../core/services/base.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { SalesRepDirectoryService, isSalesRep } from '../../../sales-reps/services/sales-rep.services';
+import { SalesOrderPaymentsComponent } from '../../../payments/sales-order-payments/sales-order-payments';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HasAccessDirective } from '../../../../shared/directives/has-access.directive';
 import { Timestamp } from '@angular/fire/firestore';
@@ -115,6 +118,7 @@ export interface SalesOrderForm {
     ReservationTableComponent,
     MatTooltipModule,
     HasAccessDirective,
+    SalesOrderPaymentsComponent,
   ],
   templateUrl: './sales-order-edit.html',
   styleUrl: './sales-order-edit.scss',
@@ -128,6 +132,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   private dialog = inject(MatDialog);
   private notificationService = inject(NotificationService);
   private companySettings = inject(CompanySettingsService);
+  private authService = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
@@ -172,12 +177,27 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
 
   private _onDestroy = new Subject<void>();
 
+  // --- Category and sales rep ---
+  category: SalesOrderCategory = SalesOrderCategory.RESERVATIONS;
+  readonly SalesOrderCategory = SalesOrderCategory;
+  salesReps$ = inject(SalesRepDirectoryService).salesReps$;
+  salesRepUserId: string | null = null;
+
+  get isSalesRepOrder(): boolean {
+    return this.category === SalesOrderCategory.SALESREP;
+  }
+
   constructor() {
     const allPartners$ = this.partnerService.getAll();
+    // Sales-rep bookings are often paid by the guest: offer the sales-rep partners too.
     this.partners$ = allPartners$.pipe(
       map((partners) =>
         partners
-          .filter((p) => p.type === PartnerType.TOUR_OPERATOR)
+          .filter(
+            (p) =>
+              p.type === PartnerType.TOUR_OPERATOR ||
+              (this.isSalesRepOrder && p.type === PartnerType.SALES_REP),
+          )
           .sort((a, b) => a.name.localeCompare(b.name)),
       ),
     );
@@ -205,6 +225,13 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.soId = this.route.snapshot.paramMap.get('id');
     this.isEditMode = !!this.soId;
+
+    // New sales-rep booking: /sales-orders/new?category=SALESREP. A rep books for themselves.
+    if (!this.isEditMode && this.route.snapshot.queryParamMap.get('category') === SalesOrderCategory.SALESREP) {
+      this.category = SalesOrderCategory.SALESREP;
+      const me = this.authService.currentUserProfile;
+      if (isSalesRep(me)) this.salesRepUserId = me!.id;
+    }
 
     // --- UPDATED: Form definition ---
     this.salesOrderForm = this.fb.group({
@@ -360,6 +387,8 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
 
     if (soData) {
       this.order = soData;
+      this.category = soData.category ?? SalesOrderCategory.RESERVATIONS;
+      this.salesRepUserId = soData.salesRepUserId ?? null;
       const formData: any = {
         ...soData,
         guestMode: soData.guestId ? 'existing' : 'new',
@@ -445,6 +474,10 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       defaultDate: defaultDate ?? null,
       hotels,
       reservation: existing ?? null,
+      // Sales-rep bookings use the company's sales-rep pricelist.
+      pricingTourOperatorId: this.isSalesRepOrder
+        ? ((await firstValueFrom(this.companySettings.company$))?.salesReps?.pricingTourOperatorId ?? null)
+        : null,
     };
 
     const ref = this.dialog.open(ReservationDialogComponent, {
@@ -660,6 +693,18 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       // Total is derived from reservations (disabled control; included via getRawValue).
       soPayload.totalPrice = formValue.totalPrice ?? 0;
 
+      // Sales-rep bookings record who sold them.
+      if (this.isSalesRepOrder) {
+        if (!this.salesRepUserId) {
+          this.notificationService.showError('Choose the sales rep of this booking.');
+          return;
+        }
+        const reps = await firstValueFrom(this.salesReps$);
+        const rep = reps.find((r) => r.id === this.salesRepUserId);
+        soPayload.salesRepUserId = this.salesRepUserId;
+        soPayload.salesRepName = rep?.displayName ?? null;
+      }
+
       // --- Step 3: Sales Order (new ones get their id now, so reservations can point to it) ---
       let salesOrderId: string;
       if (this.isEditMode && this.soId) {
@@ -667,7 +712,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
         salesOrderId = this.soId;
       } else {
         soPayload.status = SalesOrderStatus.DRAFT;
-        soPayload.category = SalesOrderCategory.RESERVATIONS;
+        soPayload.category = this.category;
         soPayload.orderNumber = -1; // Placeholder for cloud function
         const soOp = this.salesOrderService.createOp(soPayload);
         ops.push(soOp);
@@ -691,7 +736,13 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
           ? `${saved} ${pendingCount} reservation change(s) are waiting for confirmation.`
           : saved,
       );
-      this.router.navigate(['/sales-orders']);
+      if (this.isSalesRepOrder) {
+        // Sales reps usually take the payment right after booking: reopen the saved order.
+        await this.router.navigateByUrl('/sales-reps', { skipLocationChange: true });
+        await this.router.navigate(['/sales-orders', 'edit', salesOrderId]);
+      } else {
+        this.router.navigate(['/sales-orders']);
+      }
     } catch (error: any) {
       console.error('Error saving sales order:', error);
       this.notificationService.showError(error.message || 'Failed to save sales order.');

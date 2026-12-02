@@ -41,5 +41,11 @@ export interface Item extends BaseDocument {
   validities?: ItemValidity[];
   vehicleCategoryId?: string;
   vehicleCategoryName?: string;
+  // A virtual item is a placeholder in products (cost estimation, e.g. "Lunch").
+  // Real items that can stand in for it point to it with virtualItemId
+  // (e.g. "Lunch in Chamarel" → "Lunch"); the actual one is chosen per
+  // reservation in Operations.
   virtual: boolean;
+  virtualItemId?: string | null;
+  virtualItemName?: string | null;
 }

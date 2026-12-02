@@ -26,6 +26,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { ItemService } from '../services/item.service';
+import { CompanySettingsService } from '../../../core/services/company-settings.service';
 
 @Component({
   selector: 'app-item-edit',
@@ -75,6 +76,17 @@ export class ItemEditComponent implements OnInit {
       ),
     );
 
+  readonly baseCurrency = inject(CompanySettingsService).baseCurrency;
+
+  /** Virtual items a real item can be an option for (never itself). */
+  virtualItems$: Observable<Item[]> = this.itemService.getAll().pipe(
+    map((items) =>
+      items
+        .filter((i) => i.virtual && i.id !== this.itemId)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    ),
+  );
+
   // Load vehicle categories
   vehicleCategories$: Observable<VehicleCategory[]> = this.vehicleCategoryService
     .getAll()
@@ -91,6 +103,7 @@ export class ItemEditComponent implements OnInit {
       partnerId: [null, Validators.required],
       partnerName: [''],
       virtual: [false],
+      virtualItemId: [null as string | null],
       vehicleCategoryId: [null],
       vehicleCategoryName: [''],
 
@@ -153,6 +166,7 @@ export class ItemEditComponent implements OnInit {
         name: item.name,
         itemCategory: item.itemCategory,
         virtual: item.virtual || false,
+        virtualItemId: item.virtualItemId ?? null,
         unitType: item.unitType,
         partnerId: item.partnerId,
         partnerName: item.partnerName,
@@ -188,10 +202,16 @@ export class ItemEditComponent implements OnInit {
       cost: v.cost,
     }));
 
+    // A virtual item cannot itself be an option of another virtual item.
+    const virtualItems = await firstValueFrom(this.virtualItems$);
+    const linked = formVal.virtual ? null : virtualItems.find((v) => v.id === formVal.virtualItemId) ?? null;
+
     const itemData: Partial<Item> = {
       name: formVal.name,
       itemCategory: formVal.itemCategory,
       virtual: formVal.virtual,
+      virtualItemId: linked?.id ?? null,
+      virtualItemName: linked?.name ?? null,
       unitType: formVal.unitType,
       partnerId: formVal.partnerId,
       partnerName: formVal.partnerName,

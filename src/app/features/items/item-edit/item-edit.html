@@ -18,6 +18,27 @@
                 </mat-slide-toggle>
             </div>
 
+            @if (!form.get('virtual')?.value) {
+            <div class="form-row">
+                <mat-form-field appearance="outline">
+                    <mat-label>Option for virtual item</mat-label>
+                    <mat-select formControlName="virtualItemId">
+                        <mat-option [value]="null">None</mat-option>
+                        @for (v of virtualItems$ | async; track v.id) {
+                        <mat-option [value]="v.id">{{ v.name }}</mat-option>
+                        }
+                    </mat-select>
+                    <mat-hint>E.g. "Lunch in Chamarel" is an option for the virtual item "Lunch"; it is chosen per
+                        reservation in Operations.</mat-hint>
+                </mat-form-field>
+            </div>
+            } @else {
+            <p class="hint">
+                Virtual items are placeholders in products. Link real items to this one, and the actual item is chosen
+                per reservation in Operations.
+            </p>
+            }
+
             <div class="form-row">
                 <mat-form-field appearance="outline">
                     <mat-label>Category</mat-label>
@@ -75,7 +96,7 @@
                     <mat-form-field appearance="outline" subscriptSizing="dynamic">
                         <mat-label>Cost</mat-label>
                         <input matInput type="number" formControlName="cost" min="0" required>
-                        <span matPrefix>Rs&nbsp;</span>
+                        <span matPrefix>{{ baseCurrency }}&nbsp;</span>
                     </mat-form-field>
 
                     <button mat-icon-button color="warn" type="button" (click)="removeValidity(i)"

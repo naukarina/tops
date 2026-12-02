@@ -161,6 +161,35 @@ service cloud.firestore {
       }
     }
 
+    // Money: payments on sales orders; sales-rep expenses and hand-overs.
+    match /payments/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /credit-notes/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if false; // issued credit notes are kept
+    }
+
+    match /expenses/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
+    match /remittances/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
     // Own planning: trips, vehicles and drivers of the company.
     match /trips/{id} {
       allow read: if canReadTenantDoc();

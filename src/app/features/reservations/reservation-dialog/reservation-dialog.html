@@ -162,6 +162,10 @@
         }
       </mat-form-field>
       <mat-form-field appearance="outline">
+        <mat-label>Discount %</mat-label>
+        <input matInput formControlName="discountPercent" type="number" min="0" max="100" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
         <mat-label>Total Price</mat-label>
         <input matInput formControlName="totalPrice" type="number" readonly />
       </mat-form-field>

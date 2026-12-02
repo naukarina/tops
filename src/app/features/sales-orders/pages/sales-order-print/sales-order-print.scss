@@ -1,0 +1,170 @@
+:host {
+  display: block;
+  padding: 1rem;
+  background: #fff;
+  color: #000;
+  font-size: 13px;
+}
+
+.toolbar {
+  margin-bottom: 1rem;
+}
+
+.page {
+  max-width: 800px;
+  margin: 0 auto 2rem;
+}
+
+.letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #000;
+}
+
+.company {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.company-details {
+  text-align: right;
+  font-size: 12px;
+  color: #333;
+}
+
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 16px 0 8px;
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+  }
+}
+
+.parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.label {
+  color: #555;
+  font-size: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 5px 6px;
+    border-bottom: 1px solid #ccc;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    background: #f0f0f0;
+  }
+}
+
+.num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.sub {
+  font-size: 11px;
+  color: #555;
+}
+
+.totals {
+  width: 300px;
+  margin: 12px 0 0 auto;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+
+  .grand {
+    font-weight: 700;
+    border-top: 1px solid #000;
+  }
+}
+
+h3 {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+
+.payments {
+  width: 60%;
+}
+
+.note {
+  color: #555;
+  font-size: 12px;
+}
+
+.footer {
+  margin-top: 24px;
+  padding-top: 8px;
+  border-top: 1px solid #ccc;
+  font-size: 11px;
+  white-space: pre-line;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 6px 12px;
+  font-size: 14px;
+
+  dt {
+    color: #555;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 500;
+  }
+}
+
+@media print {
+  :host {
+    padding: 0;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .page {
+    max-width: none;
+    margin: 0;
+    page-break-after: always;
+  }
+
+  .page:last-of-type {
+    page-break-after: auto;
+  }
+
+  th {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

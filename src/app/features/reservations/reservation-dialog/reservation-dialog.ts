@@ -39,6 +39,14 @@ export interface ReservationDialogData {
   defaultDate: Date | null;
   hotels: Partner[];
   reservation?: Reservation | null;
+  // Price from this tour operator's pricelists instead of the guest's (e.g. sales-rep bookings).
+  pricingTourOperatorId?: string | null;
+}
+
+/** unitPrice × qty − discount %, rounded to 2 decimals. */
+export function lineTotal(unitPrice: number, qty: number, discountPercent: number | null | undefined): number {
+  const discount = Math.min(100, Math.max(0, discountPercent || 0));
+  return Number((unitPrice * qty * (1 - discount / 100)).toFixed(2));
 }
 
 const AIRPORT = 'AIRPORT';
@@ -185,6 +193,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       }),
       productId: [null as string | null],
       unitPrice: [0, [Validators.required, Validators.min(0)]],
+      discountPercent: [null as number | null, [Validators.min(0), Validators.max(100)]],
       totalPrice: [{ value: 0, disabled: true }],
       // Accommodation
       hotelNameSelect: [null as string | null],
@@ -230,7 +239,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
         if (product && !this.priceOverridden) {
           const price = resolveUnitPrice({
             productId: product.id,
-            tourOperatorId: this.data.tourOperatorId,
+            tourOperatorId: this.data.pricingTourOperatorId ?? this.data.tourOperatorId,
             date: this.form.get('date')!.value,
             currencyName: this.data.currencyName,
             baseCurrency: this.companySettings.baseCurrency,
@@ -257,6 +266,11 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       .valueChanges.pipe(takeUntil(this._onDestroy))
       .subscribe(() => this.recomputeTotal());
 
+    this.form
+      .get('discountPercent')!
+      .valueChanges.pipe(takeUntil(this._onDestroy))
+      .subscribe(() => this.recomputeTotal());
+
     const pax = this.form.get('pax') as FormGroup;
     pax.valueChanges.pipe(takeUntil(this._onDestroy)).subscribe((value) => {
       const total = (value.adult || 0) + (value.child || 0) + (value.infant || 0);
@@ -267,7 +281,8 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
   private recomputeTotal(): void {
     const unitPrice = this.form.get('unitPrice')!.value || 0;
     const qty = this.form.get('qty')!.value || 1;
-    this.form.get('totalPrice')!.setValue(Number((unitPrice * qty).toFixed(2)), {
+    const discount = this.form.get('discountPercent')!.value;
+    this.form.get('totalPrice')!.setValue(lineTotal(unitPrice, qty, discount), {
       emitEvent: false,
     });
   }
@@ -306,6 +321,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
         },
         productId: r.productId,
         unitPrice: r.unitPrice ?? 0,
+        discountPercent: r.discountPercent ?? null,
         hotelNameSelect: hotel.select,
         hotelNameCustom: hotel.custom,
         startDate: r.startDate ? r.startDate.toDate() : null,
@@ -358,7 +374,8 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       pax: { adult, child, infant, total: adult + child + infant },
       unitPrice,
       priceOverridden: this.priceOverridden,
-      totalPrice: Number((unitPrice * qty).toFixed(2)),
+      discountPercent: raw.discountPercent || null,
+      totalPrice: lineTotal(unitPrice, qty, raw.discountPercent),
       currencyName: this.data.currencyName,
       hotelName: this.isAccommodation
         ? this.resolveLocation(raw.hotelNameSelect, raw.hotelNameCustom)

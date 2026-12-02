@@ -45,6 +45,9 @@ const TENANT_COLLECTIONS = [
   'vehicles',
   'drivers',
   'guides',
+  'payments',
+  'expenses',
+  'remittances',
 ];
 
 const USERS = {
@@ -96,6 +99,8 @@ beforeEach(async () => {
       status: 'ACCEPTED',
     });
     await setDoc(doc(db, 'counters', 'salesOrders'), { currentValue: 10 });
+    await setDoc(doc(db, 'credit-notes', 'cn-kreola'), { companyId: KREOLA, total: 5 });
+    await setDoc(doc(db, 'credit-notes', 'cn-other'), { companyId: OTHER, total: 5 });
   });
 });
 
@@ -144,6 +149,20 @@ describe('business collections: staff see and change only their own company', ()
       });
     });
   }
+});
+
+describe('credit notes: company-only and never deleted', () => {
+  it('reads and issues in its own company only', async () => {
+    await assertSucceeds(addDoc(collection(as('anna'), 'credit-notes'), { companyId: KREOLA, total: 10 }));
+    await assertFails(addDoc(collection(as('anna'), 'credit-notes'), { companyId: OTHER, total: 10 }));
+    await assertFails(getDoc(doc(as('anna'), 'credit-notes', 'cn-other')));
+    await assertSucceeds(getDoc(doc(as('anna'), 'credit-notes', 'cn-kreola')));
+  });
+
+  it('cannot be deleted, not even by the platform admin', async () => {
+    await assertFails(deleteDoc(doc(as('anna'), 'credit-notes', 'cn-kreola')));
+    await assertFails(deleteDoc(doc(as('root'), 'credit-notes', 'cn-kreola')));
+  });
 });
 
 describe('features need admin on app-features to change', () => {

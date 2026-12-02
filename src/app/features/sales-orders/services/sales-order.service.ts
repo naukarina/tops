@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Timestamp } from '@angular/fire/firestore';
-import { firstValueFrom } from 'rxjs';
+import { Timestamp, collectionData, query, where } from '@angular/fire/firestore';
+import { Observable, firstValueFrom } from 'rxjs';
+import { filter, switchMap, take } from 'rxjs/operators';
 
 import { SalesOrder, SalesOrderStatus } from '../models/sales-order.model';
 import { BaseService, BatchWriteOp } from '../../../core/services/base.service';
@@ -24,6 +25,22 @@ export class SalesOrderService extends BaseService<SalesOrder> {
 
   constructor() {
     super('sales-orders');
+  }
+
+  /** Sales-rep bookings of one rep (equality filters only: no composite index needed). */
+  getBySalesRep(salesRepUserId: string): Observable<SalesOrder[]> {
+    return this.authService.userProfileState$.pipe(
+      filter((profile) => !!profile?.companyId),
+      take(1),
+      switchMap((profile) => {
+        const q = query(
+          this.collection,
+          where('companyId', '==', profile!.companyId),
+          where('salesRepUserId', '==', salesRepUserId),
+        );
+        return collectionData(q, { idField: 'id' }) as Observable<SalesOrder[]>;
+      }),
+    );
   }
 
   /**

@@ -1,0 +1,122 @@
+<app-list-page>
+    <div class="page-header">
+        <div>
+            <h2>Airport desk</h2>
+            <p class="hint">Today's arrivals and departures: meet the guests, record no-shows and upgrades.</p>
+        </div>
+        <div class="tools">
+            <button mat-icon-button type="button" (click)="shift(-1)" aria-label="Previous day"><mat-icon>chevron_left</mat-icon></button>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="date">
+                <mat-label>Day</mat-label>
+                <input matInput [matDatepicker]="picker" [ngModel]="date" (dateChange)="setDate($event.value)" />
+                <mat-datepicker-toggle matIconSuffix [for]="picker" />
+                <mat-datepicker #picker />
+            </mat-form-field>
+            <button mat-icon-button type="button" (click)="shift(1)" aria-label="Next day"><mat-icon>chevron_right</mat-icon></button>
+            <mat-button-toggle-group [value]="kind" (change)="setKind($event.value)">
+                <mat-button-toggle value="arrivals"><mat-icon>flight_land</mat-icon> Arrivals</mat-button-toggle>
+                <mat-button-toggle value="departures"><mat-icon>flight_takeoff</mat-icon> Departures</mat-button-toggle>
+            </mat-button-toggle-group>
+        </div>
+    </div>
+
+    @if (vm$ | async; as vm) {
+    <div class="bar">
+        <span class="count">{{ vm.counts.total }} {{ kind }} · {{ vm.counts.pax }} pax · {{ vm.counts.flights }} flight(s)</span>
+        <span class="count ok">{{ vm.counts.done }} {{ kind === 'arrivals' ? 'met' : 'checked in' }}</span>
+        <span class="count open">{{ vm.counts.open }} expected</span>
+        @if (vm.counts.noShow) { <span class="count bad">{{ vm.counts.noShow }} no-show</span> }
+        <span class="spacer"></span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-label>Search</mat-label>
+            <mat-icon matIconPrefix>search</mat-icon>
+            <input matInput [(ngModel)]="search" (ngModelChange)="onSearch($event)" placeholder="Guest, flight, hotel, driver…" />
+        </mat-form-field>
+        <button mat-stroked-button type="button" (click)="print('sheet')"><mat-icon>print</mat-icon> Airport sheet</button>
+        @if (kind === 'arrivals') {
+        <button mat-stroked-button type="button" (click)="print('boards')"><mat-icon>badge</mat-icon> Name boards</button>
+        }
+    </div>
+
+    <table class="grid">
+        <tr>
+            <th>Flight</th>
+            @if (kind === 'departures') { <th>Pickup</th> }
+            <th>Guest</th><th>Pax</th><th>{{ kind === 'arrivals' ? 'To' : 'From' }}</th>
+            <th>Transfer</th><th>Status</th><th>Airport remarks</th><th></th>
+        </tr>
+        @for (row of vm.rows; track row.reservation.id) {
+        <tr [class.done]="row.state === 'MET' || row.state === 'CHECKED_IN'" [class.noshow]="row.state === 'NO_SHOW'">
+            <td class="nowrap"><strong>{{ row.time || '—' }}</strong><div class="sub">{{ row.reservation.flightNumber || '' }}</div></td>
+            @if (kind === 'departures') { <td class="nowrap">{{ row.pickupTime || '—' }}</td> }
+            <td>
+                {{ row.reservation.guestName || '—' }}
+                @if (row.repName) { <div class="sub">Rep: {{ row.repName }}</div> }
+            </td>
+            <td class="nowrap">{{ row.reservation.pax?.adult ?? 0 }}/{{ row.reservation.pax?.child ?? 0 }}/{{ row.reservation.pax?.infant ?? 0 }}</td>
+            <td>{{ kind === 'arrivals' ? row.reservation.toLocation : row.reservation.fromLocation }}</td>
+            <td>
+                {{ row.reservation.productName || '—' }}
+                <div class="sub">
+                    {{ row.plannedBy }}{{ row.driver ? ' · ' + row.driver : '' }}{{ row.vehicle ? ' · ' + row.vehicle : '' }}
+                </div>
+                @if (row.reservation.airport?.upgrade; as up) {
+                <div class="upgrade">
+                    <mat-icon inline>upgrade</mat-icon> {{ up.productName }} · {{ up.currencyName }} {{ up.extraPrice }}
+                    {{ up.paidOnSite ? '(paid here)' : '(to invoice)' }}
+                </div>
+                }
+            </td>
+            <td>
+                <span class="state" [class]="'state st-' + (row.state || 'open').toLowerCase()">{{ stateLabel(row.state) }}</span>
+                @if (row.reservation.airport?.at) {
+                <div class="sub">{{ row.reservation.airport?.at?.toDate() | date: 'HH:mm' }} {{ row.reservation.airport?.byName }}</div>
+                }
+            </td>
+            <td>
+                <input class="remarks" [value]="row.reservation.airport?.remarks ?? ''" [disabled]="!canAct"
+                    placeholder="e.g. Flight delayed 40 min" (change)="setRemarks(row, $any($event.target).value)" />
+            </td>
+            <td class="actions">
+                @if (canAct) {
+                @if (!row.state) {
+                <button mat-flat-button color="primary" type="button" [disabled]="busy.has(row.reservation.id)"
+                    (click)="setState(row, doneState)">
+                    {{ kind === 'arrivals' ? 'Met' : 'Checked in' }}
+                </button>
+                }
+                <button mat-icon-button type="button" [matMenuTriggerFor]="menu" aria-label="More">
+                    <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #menu="matMenu">
+                    @if (row.state !== 'NO_SHOW') {
+                    <button mat-menu-item type="button" (click)="setState(row, 'NO_SHOW')">
+                        <mat-icon>person_off</mat-icon><span>No-show</span>
+                    </button>
+                    }
+                    @if (row.state) {
+                    <button mat-menu-item type="button" (click)="setState(row, null)">
+                        <mat-icon>undo</mat-icon><span>Back to expected</span>
+                    </button>
+                    }
+                    <button mat-menu-item type="button" (click)="upgrade(row)">
+                        <mat-icon>upgrade</mat-icon><span>Record upgrade</span>
+                    </button>
+                    @if (row.reservation.airport?.upgrade) {
+                    <button mat-menu-item type="button" (click)="removeUpgrade(row)">
+                        <mat-icon>remove_circle_outline</mat-icon><span>Remove upgrade</span>
+                    </button>
+                    }
+                    <a mat-menu-item [routerLink]="['/sales-orders', 'edit', row.reservation.salesOrderId]">
+                        <mat-icon>open_in_new</mat-icon><span>Sales order</span>
+                    </a>
+                </mat-menu>
+                }
+            </td>
+        </tr>
+        } @empty {
+        <tr><td colspan="9" class="empty">No {{ kind }} on this day.</td></tr>
+        }
+    </table>
+    }
+</app-list-page>

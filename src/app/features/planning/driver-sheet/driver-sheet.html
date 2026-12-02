@@ -61,6 +61,9 @@
                     <td class="nowrap">{{ s.reservation.flightNumber || '' }} {{ s.reservation.flightTime || '' }}</td>
                     <td>
                         {{ s.typeLabel }}@if (s.reservation.productName) { · {{ s.reservation.productName }} }
+                        @for (c of s.reservation.itemChoices ?? []; track c.virtualItemId) {
+                        @if (c.itemName) { <div class="choice">{{ c.virtualItemName }}: {{ c.itemName }}</div> }
+                        }
                         @if (s.reservation.remarks) { <div class="remarks">{{ s.reservation.remarks }}</div> }
                     </td>
                 </tr>

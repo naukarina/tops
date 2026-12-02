@@ -6,7 +6,12 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const admin = require('firebase-admin');
-const { assignOrderNumber, orderCounterRef } = require('../lib/order-number.js');
+const {
+  assignOrderNumber,
+  orderCounterRef,
+  assignSequenceNumber,
+  CREDIT_NOTE_SEQUENCE,
+} = require('../lib/order-number.js');
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   throw new Error('Run these tests through the Firestore emulator (npm run test:functions).');
@@ -19,7 +24,7 @@ const KREOLA = 'company-kreola';
 const OTHER = 'company-other';
 
 async function clear() {
-  for (const name of ['sales-orders', 'companies']) {
+  for (const name of ['sales-orders', 'credit-notes', 'companies']) {
     await db.recursiveDelete(db.collection(name));
   }
 }
@@ -69,6 +74,20 @@ describe('assignOrderNumber', () => {
     assert.equal(await assignOrderNumber(db, ref), 1);
     assert.equal(await assignOrderNumber(db, ref), 1);
     assert.equal(await assignOrderNumber(db, await newOrder(KREOLA)), 2);
+  });
+
+  it('numbers credit notes in their own sequence per company', async () => {
+    await newOrder(KREOLA, { orderNumber: 40 });
+    const cn = async (companyId) => {
+      const ref = db.collection('credit-notes').doc();
+      await ref.set({ companyId, creditNoteNumber: -1 });
+      return ref;
+    };
+    assert.equal(await assignSequenceNumber(db, await cn(KREOLA), CREDIT_NOTE_SEQUENCE), 1);
+    assert.equal(await assignSequenceNumber(db, await cn(KREOLA), CREDIT_NOTE_SEQUENCE), 2);
+    assert.equal(await assignSequenceNumber(db, await cn(OTHER), CREDIT_NOTE_SEQUENCE), 1);
+    // The sales-order sequence is untouched.
+    assert.equal(await assignOrderNumber(db, await newOrder(KREOLA)), 41);
   });
 
   it('leaves orders without a company alone', async () => {

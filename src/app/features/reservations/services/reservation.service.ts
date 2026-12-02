@@ -38,6 +38,7 @@ import {
 import {
   Fulfillment,
   FulfillmentMode,
+  ReservationItemChoice,
   Reservation,
   ReservationChange,
   ReservationChangeStatus,
@@ -406,6 +407,67 @@ export class ReservationService extends BaseService<Reservation> {
         return collectionData(q, { idField: 'id' }) as Observable<Reservation[]>;
       }),
     );
+  }
+
+  /**
+   * Writes operational fields (e.g. meeting, departure letter) on several
+   * reservations in one batch. Not for DMC-editable fields: those go through
+   * saveReservation so late changes are confirmed.
+   */
+  async patchMany(updates: { id: string; data: Partial<Reservation> | Record<string, unknown> }[]): Promise<void> {
+    await this.commitBatch(updates.map((u) => this.updateOp(u.id, u.data)));
+  }
+
+  // --- Item choices: which real item replaces each virtual item ---
+
+  /**
+   * Sets the chosen real item per virtual item on several reservations in one
+   * batch. `decisions` maps a virtual item id to the chosen real item, or to
+   * null to clear the choice; virtual items not in the map are left as they are,
+   * as are reservations whose product does not contain that virtual item.
+   * Planning data, not a DMC change: no confirmation is needed.
+   */
+  async setItemChoices(
+    targets: { reservation: Reservation; virtualItems: { id: string; name: string }[] }[],
+    decisions: Map<string, { id: string; name: string; partnerId: string | null; partnerName: string | null; costOn: (d: Date | null) => number | null } | null>,
+  ): Promise<number> {
+    const by = this.requester();
+    const ops: BatchWriteOp[] = [];
+    for (const { reservation, virtualItems } of targets) {
+      const choices = [...(reservation.itemChoices ?? [])];
+      let changed = false;
+      for (const v of virtualItems) {
+        if (!decisions.has(v.id)) continue;
+        const chosen = decisions.get(v.id) ?? null;
+        const i = choices.findIndex((c) => c.virtualItemId === v.id);
+        if (chosen === null) {
+          if (i >= 0) {
+            choices.splice(i, 1);
+            changed = true;
+          }
+          continue;
+        }
+        if (i >= 0 && choices[i].itemId === chosen.id) continue;
+        const choice: ReservationItemChoice = {
+          virtualItemId: v.id,
+          virtualItemName: v.name,
+          itemId: chosen.id,
+          itemName: chosen.name,
+          partnerId: chosen.partnerId,
+          partnerName: chosen.partnerName,
+          unitCost: chosen.costOn(reservation.date ? reservation.date.toDate() : null),
+          chosenAt: Timestamp.now(),
+          chosenBy: by.id,
+          chosenByName: by.name,
+        };
+        if (i >= 0) choices[i] = choice;
+        else choices.push(choice);
+        changed = true;
+      }
+      if (changed) ops.push(this.updateOp(reservation.id, { itemChoices: choices }));
+    }
+    await this.commitBatch(ops);
+    return ops.length;
   }
 
   // --- Dispatch: who plans the reservation ---

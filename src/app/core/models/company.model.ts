@@ -33,6 +33,19 @@ export interface Company extends Omit<BaseDocument, 'extensions'> {
   // Which optional extensions this company has, by extension key (e.g. { ats: { enabled: true, partnerId } }).
   extensions?: Record<string, CompanyExtensionConfig>;
   reservationConfirmation?: ReservationConfirmationPolicy;
+  // Sales-rep module: which tour operator's pricelists price sales-rep bookings.
+  salesReps?: { pricingTourOperatorId: string | null };
+  // Own texts for guest letters, per kind and language (see sales-reps/utils/letters.util.ts).
+  letterTexts?: Partial<Record<'arrival' | 'departure', Partial<Record<string, string>>>>;
+  // Printed on invoices and vouchers.
+  letterhead?: {
+    address?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    vatNumber?: string | null;
+    registrationNumber?: string | null; // e.g. BRN
+    invoiceFooter?: string | null; // conditions, bank details
+  };
   name: string;
   type: CompanyType;
   subDmcs?: string[];

@@ -72,6 +72,7 @@ export const RESERVATION_EDITABLE_FIELDS = [
   'pax',
   'unitPrice',
   'priceOverridden',
+  'discountPercent',
   'totalPrice',
   'currencyName',
   'hotelName',
@@ -141,6 +142,71 @@ export interface Fulfillment {
   guideName?: string | null;
 }
 
+/**
+ * The real item chosen for one virtual item of the reservation's product,
+ * e.g. virtual "Lunch" → "Lunch in Chamarel". Set in Operations; it decides
+ * the actual supplier and cost instead of the virtual estimate.
+ */
+export interface ReservationItemChoice {
+  virtualItemId: string;
+  virtualItemName: string;
+  itemId: string | null; // null: not chosen yet
+  itemName: string | null;
+  partnerId: string | null; // supplier of the chosen item
+  partnerName: string | null;
+  unitCost: number | null; // chosen item's cost on the service date (base currency)
+  chosenAt: Timestamp | null;
+  chosenBy: string | null;
+  chosenByName: string | null;
+}
+
+/** Languages guest letters can be printed in. */
+export type LetterLanguage = 'EN' | 'FR' | 'DE' | 'IT' | 'ES';
+
+/** Arrivals: the sales rep who welcomes the guest, and their meeting at the hotel. */
+export interface SalesRepMeeting {
+  salesRepUserId: string | null;
+  salesRepName: string | null;
+  salesRepPhone: string | null;
+  date: Timestamp | null; // meeting day
+  time: string | null; // 'HH:mm'
+  location: string | null; // e.g. "Hotel lobby"
+  language: LetterLanguage;
+  remarks: string | null;
+  letterPrintedAt: Timestamp | null;
+}
+
+/** Departures: the letter telling the guest when they are picked up. */
+export interface DepartureLetter {
+  language: LetterLanguage;
+  remarks: string | null;
+  printedAt: Timestamp | null;
+  deliveredAt: Timestamp | null; // handed or sent to the guest
+}
+
+/** What the airport desk recorded on the spot for an arrival or departure. */
+export type AirportState = 'MET' | 'NO_SHOW' | 'CHECKED_IN';
+
+export interface AirportUpgrade {
+  productId: string | null;
+  productName: string;
+  extraPrice: number; // in currencyName
+  currencyName: string;
+  paidOnSite: boolean; // the guest paid it at the airport (a payment was recorded)
+  remarks: string | null;
+  at: Timestamp;
+  byName: string | null;
+}
+
+export interface AirportRecord {
+  state: AirportState | null;
+  at: Timestamp | null;
+  by: string | null;
+  byName: string | null;
+  remarks: string | null; // e.g. "Waited 1 h, guest missed connection"
+  upgrade: AirportUpgrade | null;
+}
+
 /** Reservation types that need planning and therefore go through dispatch. */
 export const DISPATCH_TYPES: ReservationType[] = [
   ReservationType.ARRIVAL,
@@ -157,6 +223,10 @@ export interface Reservation extends BaseDocument {
   status: ReservationStatus;
   pendingChange: ReservationChange | null; // at most one open change at a time
   fulfillment: Fulfillment;
+  itemChoices?: ReservationItemChoice[]; // one per virtual item of the product that has been decided
+  meeting?: SalesRepMeeting | null; // ARRIVAL: welcome meeting with the sales rep
+  departureLetter?: DepartureLetter | null; // DEPARTURE: pickup letter
+  airport?: AirportRecord | null; // ARRIVAL / DEPARTURE: met, no-show, upgrade at the airport
 
   // Denormalized guest (from the Sales Order)
   guestId: string | null;
@@ -177,7 +247,8 @@ export interface Reservation extends BaseDocument {
   pax: ReservationPax | null;
   unitPrice: number; // auto from pricelist, overridable
   priceOverridden: boolean; // true once the user edits the price manually
-  totalPrice: number; // unitPrice * qty
+  discountPercent?: number | null; // e.g. 10 = 10 % off; applied to unitPrice × qty
+  totalPrice: number; // unitPrice × qty × (1 − discount)
   currencyName: CurrencyName;
 
   // ACCOMMODATION only

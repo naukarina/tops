@@ -4,7 +4,7 @@ import * as admin from 'firebase-admin';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import axios from 'axios';
 import { defineSecret } from 'firebase-functions/params';
-import { assignOrderNumber } from './order-number';
+import { CREDIT_NOTE_SEQUENCE, assignOrderNumber, assignSequenceNumber } from './order-number';
 // --- END ADD ---
 
 admin.initializeApp();
@@ -146,6 +146,18 @@ export const generateOrderNumber = onDocumentCreated('sales-orders/{orderId}', a
   } catch (error) {
     console.error('Error generating order number:', error);
     throw error; // let the trigger retry if retries are enabled
+  }
+});
+
+// Credit-note numbers: their own sequence per company.
+export const generateCreditNoteNumber = onDocumentCreated('credit-notes/{creditNoteId}', async (event) => {
+  const snapshot = event.data;
+  if (!snapshot) return;
+  try {
+    await assignSequenceNumber(admin.firestore(), snapshot.ref, CREDIT_NOTE_SEQUENCE);
+  } catch (error) {
+    console.error('Error generating credit note number:', error);
+    throw error;
   }
 });
 

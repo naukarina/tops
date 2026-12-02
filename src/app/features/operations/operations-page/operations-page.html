@@ -54,6 +54,9 @@
         <mat-slide-toggle [(ngModel)]="filters.hideCancelled" (change)="onFiltersChange()">
             Hide cancelled
         </mat-slide-toggle>
+        <mat-slide-toggle [(ngModel)]="filters.openItemsOnly" (change)="onFiltersChange()">
+            Items to choose
+        </mat-slide-toggle>
     </div>
 
     @if (rows$ | async; as rows) {
@@ -75,6 +78,12 @@
             {{ action.handler.label }} ({{ eligibleCount(rows, action.key) }})
         </button>
         }
+
+        <button mat-stroked-button type="button" [disabled]="bulkRunning || itemChoiceCount(rows) === 0"
+            (click)="bulkChooseItems(rows)">
+            <mat-icon>restaurant</mat-icon>
+            Choose items ({{ itemChoiceCount(rows) }})
+        </button>
 
         <button mat-button type="button" (click)="selected.clear()">Clear</button>
     </div>
@@ -127,6 +136,18 @@
                     <div class="sub">
                         {{ row.reservation.fromLocation || '—' }} → {{ row.reservation.toLocation || '—' }}
                     </div>
+                </td>
+            </ng-container>
+
+            <ng-container matColumnDef="items">
+                <th mat-header-cell *matHeaderCellDef>Items</th>
+                <td mat-cell *matCellDef="let row">
+                    @if (row.openItems > 0) {
+                    <span class="items-open">{{ row.openItems }} to choose</span>
+                    }
+                    @if (row.itemSummary) {
+                    <div class="sub">{{ row.itemSummary }}</div>
+                    }
                 </td>
             </ng-container>
 
@@ -191,6 +212,17 @@
                                     <span>{{ ext.action.handler.label }}</span>
                                     @if (!ext.eligible && ext.reason) {
                                     <small class="menu-reason">{{ ext.reason }}</small>
+                                    }
+                                </span>
+                            </button>
+                            }
+                            @if (row.itemSlots.length > 0) {
+                            <button mat-menu-item type="button" [disabled]="row.cancelled" (click)="chooseItems(row)">
+                                <mat-icon>restaurant</mat-icon>
+                                <span class="menu-label">
+                                    <span>Choose items</span>
+                                    @if (row.openItems > 0) {
+                                    <small class="menu-reason">{{ row.openItems }} still to choose</small>
                                     }
                                 </span>
                             </button>

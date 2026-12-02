@@ -29,6 +29,11 @@ export interface SalesOrderCancellation {
 
 export interface SalesOrder extends BaseDocument {
   cancellation?: SalesOrderCancellation | null;
+  // Category SALESREP: the rep who sold it (collects payments, gets commission).
+  salesRepUserId?: string | null;
+  salesRepName?: string | null;
+  // Sum of its credit notes: what the guest/partner owes is totalPrice − creditedTotal.
+  creditedTotal?: number;
   // Set when the order is finalized (ready for invoicing); cleared when reopened.
   finalizedAt?: Timestamp | null;
   finalizedBy?: string | null;

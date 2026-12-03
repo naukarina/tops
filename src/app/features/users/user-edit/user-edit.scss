@@ -4,3 +4,32 @@
   gap: 16px;
   margin-top: 16px;
 }
+
+.roles-hint {
+  margin: 0 0 8px;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+// Checkbox with its description underneath, lined up with the label.
+.role {
+  display: flex;
+  flex-direction: column;
+
+  .role-desc {
+    margin: -8px 0 6px 40px;
+    color: #5f6368;
+    font-size: 12px;
+  }
+
+  &.locked .role-desc {
+    color: #9aa0a6;
+  }
+}

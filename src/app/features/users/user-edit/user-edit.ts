@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 
 import { UserProfile, AccessLevel } from '../../../core/models/user-profile.model';
 import { Company } from '../../../core/models/company.model';
+import { SUPER_ADMIN_ROLE, USER_ROLES, UserRoleOption } from '../../../core/models/user-role.model';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { UserService } from '../services/user.service';
@@ -22,6 +23,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { AccommodationService } from '../../accommodations/services/accommodation.service';
 
@@ -40,9 +42,11 @@ import { AccommodationService } from '../../accommodations/services/accommodatio
     MatSelectModule,
     MatDividerModule,
     MatSlideToggleModule,
+    MatCheckboxModule,
     NgxMatSelectSearchModule,
   ],
   templateUrl: './user-edit.html',
+  styleUrls: ['./user-edit.scss'],
 })
 export class UserEditComponent implements OnInit {
   private fb = inject(FormBuilder);
@@ -68,6 +72,10 @@ export class UserEditComponent implements OnInit {
   merchantSearchCtrl = new FormControl('');
   merchantsLoading = false;
   private merchantsReady: Promise<void> = Promise.resolve();
+
+  /** Known roles, plus any other role already on the user (kept, shown read-only). */
+  roleOptions: UserRoleOption[] = [...USER_ROLES];
+  readonly isSuperAdmin = !!this.authService.currentUserProfile?.roles?.includes(SUPER_ADMIN_ROLE);
 
   accessLevels: { value: AccessLevel; label: string }[] = [
     { value: 'none', label: 'None' },
@@ -104,6 +112,8 @@ export class UserEditComponent implements OnInit {
       isB2b: [false],
       b2bMerchant: [null],
       companyId: ['', Validators.required],
+      roles: [[] as string[]],
+      phone: [''],
       permissions: this.fb.group(permissionsControls),
     });
 
@@ -172,7 +182,15 @@ export class UserEditComponent implements OnInit {
             }
           : null,
         permissions: user.permissions || {},
+        roles: user.roles ?? [],
+        phone: user.phone ?? '',
       });
+      // Roles set elsewhere (not in USER_ROLES) stay on the user and show up as such.
+      for (const role of user.roles ?? []) {
+        if (!this.roleOptions.some((o) => o.value === role)) {
+          this.roleOptions.push({ value: role, label: role, description: 'Custom role.' });
+        }
+      }
       // Keep the account's partner selectable even if it's missing from the API list
       const current = this.userForm.get('b2bMerchant')?.value;
       if (current && !this.merchants.some((m) => m.id === current.id)) {
@@ -180,6 +198,22 @@ export class UserEditComponent implements OnInit {
         this.filteredMerchants = this.merchants;
       }
     }
+  }
+
+  hasRole(role: string): boolean {
+    return (this.userForm?.get('roles')?.value ?? []).includes(role);
+  }
+
+  /** Platform-admin-only roles can't be changed by company admins (the rules refuse it anyway). */
+  canChangeRole(option: UserRoleOption): boolean {
+    return !option.superAdminOnly || this.isSuperAdmin;
+  }
+
+  toggleRole(role: string, on: boolean): void {
+    const ctrl = this.userForm.get('roles')!;
+    const current: string[] = ctrl.value ?? [];
+    ctrl.setValue(on ? [...new Set([...current, role])] : current.filter((r) => r !== role));
+    ctrl.markAsDirty();
   }
 
   async onSubmit(): Promise<void> {
@@ -209,6 +243,9 @@ export class UserEditComponent implements OnInit {
           companyType: selectedCompany?.type ?? null,
           // B2B accounts have no feature permissions; switching an account back clears the binding
           permissions: isB2b ? {} : formValue.permissions,
+          // B2B partner accounts have no roles either.
+          roles: isB2b ? [] : formValue.roles ?? [],
+          phone: formValue.phone?.trim() || null,
           b2bMerchantId: merchant ? merchant.id : null,
           b2bExternalMerchantId: merchant ? merchant.externalMerchantId : null,
           b2bMerchantName: merchant ? merchant.name : null,

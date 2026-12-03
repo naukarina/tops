@@ -247,6 +247,18 @@ describe('users', () => {
     await assertFails(updateDoc(doc(as('olga'), 'users', 'anna'), { isActive: false }));
   });
 
+  it('a user admin assigns roles, but never the platform-admin role', async () => {
+    await assertSucceeds(updateDoc(doc(as('ben'), 'users', 'anna'), { roles: ['salesrep'] }));
+    await assertSucceeds(updateDoc(doc(as('ben'), 'users', 'anna'), { roles: [] }));
+    await assertFails(updateDoc(doc(as('ben'), 'users', 'anna'), { roles: ['salesrep', 'superadmin'] }));
+    await assertFails(updateDoc(doc(as('ben'), 'users', 'ben'), { roles: ['superadmin'] }));
+    // ...nor take it away from a platform admin of the same company.
+    await assertFails(updateDoc(doc(as('ben'), 'users', 'root'), { roles: [] }));
+    await assertSucceeds(updateDoc(doc(as('ben'), 'users', 'root'), { roles: ['superadmin', 'salesrep'] }));
+    // The platform admin can.
+    await assertSucceeds(updateDoc(doc(as('root'), 'users', 'anna'), { roles: ['superadmin'] }));
+  });
+
   it('users are created by the createUser function, not by the browser', async () => {
     await assertFails(setDoc(doc(as('ben'), 'users', 'new-user'), { companyId: KREOLA, roles: [] }));
     await assertFails(setDoc(doc(as('ben'), 'users', 'new-user'), { companyId: OTHER, roles: [] }));

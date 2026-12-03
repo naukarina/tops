@@ -264,12 +264,15 @@ service cloud.firestore {
       // New users are created by the createUser Cloud Function (Admin SDK).
       allow create: if isSuperAdmin();
 
-      // Company user admins manage their colleagues but cannot move them to another company.
+      // Company user admins manage their colleagues (permissions and roles) but cannot move
+      // them to another company, nor grant or remove the platform-admin role.
       // Everyone may edit harmless fields of their own profile, never their access.
       allow update: if isSuperAdmin()
         || (isStaff() && permission('users') == 'admin'
             && resource.data.companyId == myCompany()
-            && request.resource.data.companyId == resource.data.companyId)
+            && request.resource.data.companyId == resource.data.companyId
+            && ('superadmin' in request.resource.data.get('roles', []))
+               == ('superadmin' in resource.data.get('roles', [])))
         || (signedIn() && request.auth.uid == userId
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
               'companyId', 'companyName', 'companyType', 'roles', 'permissions', 'isActive',

@@ -25,6 +25,8 @@ export class UserService extends BaseService<UserProfile> {
       companyName: company?.name ?? null,
       companyType: company?.type ?? null,
       permissions: b2bMerchant ? {} : userData.permissions,
+      roles: b2bMerchant ? [] : userData.roles ?? [],
+      phone: userData.phone?.trim() || null,
       b2bMerchant: b2bMerchant
         ? { id: b2bMerchant.id, externalMerchantId: b2bMerchant.externalMerchantId, name: b2bMerchant.name }
         : null,

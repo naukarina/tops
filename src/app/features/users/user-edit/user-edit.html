@@ -56,6 +56,31 @@
             @if (!userForm.get('isB2b')?.value) {
             <mat-divider class="my-4"></mat-divider>
 
+            <h3 class="mat-h3 mb-1">Roles</h3>
+            <p class="roles-hint">What this user is. Permissions below decide which modules they can open.</p>
+            <div class="roles">
+                @for (role of roleOptions; track role.value) {
+                <div class="role" [class.locked]="!canChangeRole(role)">
+                    <mat-checkbox [checked]="hasRole(role.value)" [disabled]="!canChangeRole(role)"
+                        (change)="toggleRole(role.value, $event.checked)">
+                        {{ role.label }}
+                    </mat-checkbox>
+                    <span class="role-desc">{{ role.description }}</span>
+                </div>
+                }
+            </div>
+
+            @if (hasRole('salesrep')) {
+            <div class="form-row">
+                <mat-form-field appearance="outline">
+                    <mat-label>Phone (shown on guest letters)</mat-label>
+                    <input matInput formControlName="phone" type="tel" />
+                </mat-form-field>
+            </div>
+            }
+
+            <mat-divider class="my-4"></mat-divider>
+
             <h3 class="mat-h3 mb-3">Feature Access & Permissions</h3>
 
             <div formGroupName="permissions" class="row">

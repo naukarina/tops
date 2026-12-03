@@ -19,6 +19,8 @@ interface CreateUserData {
   companyName: string;
   companyType: string; // e.g., { 'products': 'write', 'partners': 'read' }
   isActive: boolean;
+  roles?: string[]; // e.g. ['salesrep']; 'superadmin' only from a platform admin
+  phone?: string | null;
   // Present when creating a B2B partner account (bound to one Kreola merchant)
   b2bMerchant?: { id: number; externalMerchantId: string; name: string };
 }
@@ -75,12 +77,25 @@ export const createUser = onCall(async (request) => {
     companyType,
     permissions,
     b2bMerchant,
+    roles,
+    phone,
   }: CreateUserData = request.data;
 
   if (b2bMerchant && (b2bMerchant.id == null || !b2bMerchant.externalMerchantId)) {
     throw new HttpsError('invalid-argument', 'Invalid B2B merchant.');
   }
   const adminId = request.auth!.uid; // assertInternalUser guarantees auth
+
+  // Roles: plain strings, no duplicates; B2B partner accounts get none.
+  const newRoles = b2bMerchant
+    ? []
+    : [...new Set((Array.isArray(roles) ? roles : []).filter((r) => typeof r === 'string' && r))];
+  if (newRoles.includes('superadmin')) {
+    const caller = (await admin.firestore().collection('users').doc(adminId).get()).data();
+    if (!caller?.roles?.includes('superadmin')) {
+      throw new HttpsError('permission-denied', 'Only a platform admin can grant the platform-admin role.');
+    }
+  }
 
   try {
     const adminUserRecord = await admin.auth().getUser(adminId);
@@ -105,6 +120,8 @@ export const createUser = onCall(async (request) => {
       companyName: companyName ?? null,
       companyType: companyType ?? null,
       permissions: permissions || {},
+      roles: newRoles,
+      phone: typeof phone === 'string' && phone.trim() ? phone.trim() : null,
       ...(b2bMerchant
         ? {
             b2bMerchantId: b2bMerchant.id,

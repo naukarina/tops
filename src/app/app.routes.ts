@@ -300,6 +300,14 @@ export const routes: Routes = [
       },
     ],
   },
+  // --- Flight schedule (feature key: flights) ---
+  {
+    path: 'flights',
+    canActivate: [authGuard, featureGuard('flights', 'readonly')],
+    loadComponent: () =>
+      import('./features/flights/flight-list/flight-list').then((m) => m.FlightListComponent),
+    data: { breadcrumb: 'Flights' },
+  },
   // --- Airport desk (feature key: airport) ---
   {
     path: 'airport',

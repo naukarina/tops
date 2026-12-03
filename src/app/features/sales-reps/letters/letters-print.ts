@@ -88,6 +88,9 @@ export class LettersPrintComponent {
   private route = inject(ActivatedRoute);
   private reservationService = inject(ReservationService);
   private notificationService = inject(NotificationService);
+  private partnerService = inject(PartnerService);
+  private salesRepDirectory = inject(SalesRepDirectoryService);
+  private companySettings = inject(CompanySettingsService);
 
   readonly kind: LetterKind = this.route.snapshot.paramMap.get('kind') === 'departure' ? 'departure' : 'arrival';
   letters: Letter[] = [];
@@ -98,9 +101,9 @@ export class LettersPrintComponent {
       const ids = new Set((params.get('ids') ?? '').split(',').filter(Boolean));
       return combineLatest([
         this.reservationService.getByDateRange(date, date),
-        inject(PartnerService).getAll(),
-        inject(SalesRepDirectoryService).salesReps$,
-        inject(CompanySettingsService).company$,
+        this.partnerService.getAll(),
+        this.salesRepDirectory.salesReps$,
+        this.companySettings.company$,
       ]).pipe(map(([reservations, partners, reps, company]) => this.build(reservations.filter((r) => ids.has(r.id)), partners, reps, company)));
     }),
   );

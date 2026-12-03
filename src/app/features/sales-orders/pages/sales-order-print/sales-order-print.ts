@@ -45,6 +45,7 @@ export class SalesOrderPrintComponent {
   private salesOrderService = inject(SalesOrderService);
   private reservationService = inject(ReservationService);
   private paymentService = inject(PaymentService);
+  private companySettings = inject(CompanySettingsService);
 
   readonly typeLabels = RESERVATION_TYPE_LABELS;
   readonly methodLabels = PAYMENT_METHOD_LABELS;
@@ -57,7 +58,7 @@ export class SalesOrderPrintComponent {
         this.salesOrderService.get(id),
         this.reservationService.getBySalesOrder(id),
         this.paymentService.getBySalesOrder(id),
-        inject(CompanySettingsService).company$,
+        this.companySettings.company$,
       ]),
     ),
     map(([order, reservations, payments, company]) => this.build(order, reservations, payments, company)),

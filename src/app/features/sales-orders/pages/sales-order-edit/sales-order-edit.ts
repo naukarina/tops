@@ -38,7 +38,6 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 
 // Shared Components
-import { EditPageComponent } from '../../../../shared/components/edit-page/edit-page';
 import { CommonModule } from '@angular/common';
 import { SearchableSelectComponent } from '../../../../shared/components/searchable-select/searchable-select';
 
@@ -107,7 +106,6 @@ export interface SalesOrderForm {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
-    EditPageComponent,
     MatSelectModule,
     MatDatepickerModule,
     SearchableSelectComponent,
@@ -511,6 +509,20 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   // --- Order lifecycle: finalize, reopen, cancel ---
 
   /** Finalized or cancelled orders (or ones being cancelled) are read-only. */
+  /** Reservations that count (not cancelled), for the summary panel. */
+  get activeReservationCount(): number {
+    return this.reservations.filter((r) => r.status !== ReservationStatus.CANCELLED).length;
+  }
+
+  get reservationSummary(): { label: string; count: number }[] {
+    return this.reservationTypeButtons
+      .map((b) => ({
+        label: b.label,
+        count: this.reservations.filter((r) => r.type === b.type && r.status !== ReservationStatus.CANCELLED).length,
+      }))
+      .filter((s) => s.count > 0);
+  }
+
   get isLocked(): boolean {
     const o = this.order;
     return (

@@ -1,155 +1,212 @@
-<app-edit-page [title]="isEditMode ? 'Edit Sales Order' : 'Create Sales Order'">
-    <div form-fields>
-        @if (statusLabel) {
-        <div class="status-banner" [class.status-cancelled]="order?.status === 'CANCELLED' || order?.cancellation">
-            <mat-icon>{{ order?.status === 'FINALIZED' ? 'lock' : 'block' }}</mat-icon>
-            <span>{{ statusLabel }}</span>
+<div class="so-page">
+    <!-- Header: title, status and actions stay visible while scrolling -->
+    <header class="so-header">
+        <div class="so-title">
+            <a mat-icon-button routerLink="/sales-orders" aria-label="Back to sales orders">
+                <mat-icon>arrow_back</mat-icon>
+            </a>
+            <div>
+                <h1>
+                    {{ isEditMode ? 'Sales order' : 'New sales order' }}
+                    @if (order && order.orderNumber > 0) { <span class="number">#{{ order.orderNumber }}</span> }
+                </h1>
+                <div class="chips">
+                    @if (order) {
+                    <span class="chip" [class]="'chip st-' + (order.status || 'DRAFT').toLowerCase()">{{ order.status }}</span>
+                    }
+                    <span class="chip cat">{{ isSalesRepOrder ? 'Sales-rep booking' : 'Booking' }}</span>
+                    @if (soFormControls.guestName.value) { <span class="guest-name">{{ soFormControls.guestName.value }}</span> }
+                </div>
+            </div>
         </div>
-        }
-        <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()">
-            @if (isSalesRepOrder) {
-            <div class="form-row">
-                <mat-form-field appearance="outline">
-                    <mat-label>Sales rep</mat-label>
-                    <mat-select [value]="salesRepUserId" (selectionChange)="salesRepUserId = $event.value"
-                        [disabled]="isLocked">
-                        @for (rep of salesReps$ | async; track rep.id) {
-                        <mat-option [value]="rep.id">{{ rep.displayName }}</mat-option>
-                        }
-                    </mat-select>
-                    <mat-hint>Sales-rep booking: priced with the sales-rep pricelist</mat-hint>
-                </mat-form-field>
-            </div>
-            }
-            <div class="form-row">
-                <app-searchable-select label="Paid by" formControlName="partnerId" [options]="partners$"
-                    [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
-            </div>
 
-            <div class="section-header-row">
-                <h4 class="section-header">Guest Information</h4>
-                <button mat-icon-button type="button" (click)="showGuestInfo = !showGuestInfo"
-                    [attr.aria-label]="showGuestInfo ? 'Hide guest info' : 'Show guest info'"
-                    [attr.aria-expanded]="showGuestInfo">
-                    <mat-icon>{{ showGuestInfo ? 'expand_less' : 'expand_more' }}</mat-icon>
-                </button>
-            </div>
-
-            @if (showGuestInfo) {
-            <mat-radio-group formControlName="guestMode" class="guest-mode-toggle">
-                <mat-radio-button value="existing">Select Existing Guest</mat-radio-button>
-                <mat-radio-button value="new">Create New Guest</mat-radio-button>
-            </mat-radio-group>
-
-            @if (soFormControls.guestMode.value === 'existing') {
-            <app-searchable-select label="Select Guest" formControlName="guestId" [options]="guests$"
-                [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
-            }
-
-            <mat-divider class="form-divider"></mat-divider>
-
-            @if (soFormControls.guestMode.value === 'new' || soFormControls.guestId.value) {
-            <div formGroupName="newGuestForm">
-                <app-guest-form [guestForm]="soFormControls.newGuestForm" [hotels$]="hotels$"
-                    [tourOperators$]="tourOperators$"></app-guest-form>
-            </div>
-            }
-            }
-
-            <input type="hidden" formControlName="guestName" />
-            <input type="hidden" formControlName="tourOperatorId" />
-            <input type="hidden" formControlName="guestArrivalDate" />
-            <input type="hidden" formControlName="guestDepartureDate" />
-            <input type="hidden" formControlName="guestArrivalLocation" />
-            <input type="hidden" formControlName="guestDepartureLocation" />
-            <input type="hidden" formControlName="fileRef" />
-
-            <h4 class="section-header">Reservations</h4>
-            @if (!canAddReservations) {
-            <p class="reservations-hint">Select a currency (and guest / tour operator) to start adding
-                reservations.</p>
-            }
-            <div class="reservation-actions">
-                @for (btn of reservationTypeButtons; track btn.type) {
-                <button mat-stroked-button type="button" [disabled]="!canAddReservations || isLocked"
-                    (click)="openReservationDialog(btn.type)">
-                    <mat-icon>add</mat-icon>
-                    <span>{{ btn.label }}</span>
-                </button>
-                }
-            </div>
-
-            @for (btn of reservationTypeButtons; track btn.type) {
-            <app-reservation-table [type]="btn.type" [reservations]="reservationsByType(btn.type)" [readonly]="isLocked"
-                (edit)="openReservationDialog(btn.type, $event)" (remove)="removeReservation($event)">
-            </app-reservation-table>
-            }
-
-            <h4 class="section-header">Financials</h4>
-            <div class="form-row">
-                <mat-form-field appearance="outline">
-                    <mat-label>Order Total</mat-label>
-                    <input matInput formControlName="totalPrice" type="number" readonly />
-                    <mat-hint>Sum of all reservations</mat-hint>
-                </mat-form-field>
-                <mat-form-field appearance="outline">
-                    <mat-label>Currency</mat-label>
-                    <mat-select formControlName="currencyName" required>
-                        @for (currency of currencies; track currency) {
-                        <mat-option [value]="currency">{{ currency }}</mat-option>
-                        }
-                    </mat-select>
-                </mat-form-field>
-            </div>
-
-            <mat-form-field appearance="outline">
-                <mat-label>Remarks</mat-label>
-                <textarea matInput formControlName="remarks"></textarea>
-            </mat-form-field>
-        </form>
-
-        @if (order) {
-        <app-sales-order-payments [order]="order" />
-        }
-    </div>
-    <div form-actions class="order-actions">
-        <button mat-stroked-button type="button" routerLink="/sales-orders">
-            <mat-icon>arrow_back</mat-icon>
-            <span>Back</span>
-        </button>
-
-        @if (order && !isLocked) {
-        <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="cancelOrder()"
-            *appHasAccess="['sales-orders', 'admin']">
-            <mat-icon>cancel</mat-icon>
-            <span>Cancel order</span>
-        </button>
-        }
-
-        @if (order?.status === 'DRAFT' && !isLocked) {
-        <span [matTooltip]="finalizeProblem ?? ''" [matTooltipDisabled]="!finalizeProblem">
-            <button mat-stroked-button color="primary" type="button" [disabled]="!!finalizeProblem || busy"
-                (click)="finalizeOrder()">
-                <mat-icon>task_alt</mat-icon>
-                <span>Finalize</span>
+        <div class="so-actions">
+            @if (order && !isLocked) {
+            <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="cancelOrder()"
+                *appHasAccess="['sales-orders', 'admin']">
+                <mat-icon>cancel</mat-icon> Cancel order
             </button>
-        </span>
-        }
+            }
+            @if (order?.status === 'DRAFT' && !isLocked) {
+            <span [matTooltip]="finalizeProblem ?? ''" [matTooltipDisabled]="!finalizeProblem">
+                <button mat-stroked-button color="primary" type="button" [disabled]="!!finalizeProblem || busy"
+                    (click)="finalizeOrder()">
+                    <mat-icon>task_alt</mat-icon> Finalize
+                </button>
+            </span>
+            }
+            @if (order?.status === 'FINALIZED') {
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="reopenOrder()"
+                *appHasAccess="['sales-orders', 'admin']">
+                <mat-icon>lock_open</mat-icon> Reopen
+            </button>
+            }
+            @if (!isLocked) {
+            <button mat-flat-button color="primary" type="button" [disabled]="!salesOrderForm.valid || busy"
+                (click)="onSubmit()">
+                <mat-icon>save</mat-icon> Save
+            </button>
+            }
+        </div>
+    </header>
 
-        @if (order?.status === 'FINALIZED') {
-        <button mat-stroked-button type="button" [disabled]="busy" (click)="reopenOrder()"
-            *appHasAccess="['sales-orders', 'admin']">
-            <mat-icon>lock_open</mat-icon>
-            <span>Reopen</span>
-        </button>
-        }
-
-        @if (!isLocked) {
-        <button mat-flat-button color="primary" type="submit" [disabled]="!salesOrderForm.valid || busy"
-            (click)="onSubmit()">
-            <mat-icon>save</mat-icon>
-            <span>Save</span>
-        </button>
-        }
+    @if (statusLabel) {
+    <div class="status-banner" [class.status-cancelled]="order?.status === 'CANCELLED' || order?.cancellation">
+        <mat-icon>{{ order?.status === 'FINALIZED' ? 'lock' : 'block' }}</mat-icon>
+        <span>{{ statusLabel }}</span>
     </div>
-</app-edit-page>
+    }
+
+    <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()" class="so-grid">
+        <div class="so-main">
+            <!-- Order -->
+            <section class="card">
+                <h2>Order</h2>
+                <div class="fields order-fields">
+                    @if (isSalesRepOrder) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Sales rep</mat-label>
+                        <mat-select [value]="salesRepUserId" (selectionChange)="salesRepUserId = $event.value"
+                            [disabled]="isLocked">
+                            @for (rep of salesReps$ | async; track rep.id) {
+                            <mat-option [value]="rep.id">{{ rep.displayName }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                    }
+                    <div class="wide">
+                        <app-searchable-select label="Paid by" formControlName="partnerId" [options]="partners$"
+                            subscriptSizing="dynamic"
+                            [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
+                    </div>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Currency</mat-label>
+                        <mat-select formControlName="currencyName" required>
+                            @for (currency of currencies; track currency) {
+                            <mat-option [value]="currency">{{ currency }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </section>
+
+            <!-- Guest -->
+            <section class="card">
+                <div class="card-head">
+                    <h2>Guest</h2>
+                    <mat-radio-group formControlName="guestMode" class="guest-mode">
+                        <mat-radio-button value="existing">Existing guest</mat-radio-button>
+                        <mat-radio-button value="new">New guest</mat-radio-button>
+                    </mat-radio-group>
+                    <span class="spacer"></span>
+                    <button mat-icon-button type="button" (click)="showGuestInfo = !showGuestInfo"
+                        [attr.aria-label]="showGuestInfo ? 'Hide guest details' : 'Show guest details'"
+                        [attr.aria-expanded]="showGuestInfo">
+                        <mat-icon>{{ showGuestInfo ? 'expand_less' : 'expand_more' }}</mat-icon>
+                    </button>
+                </div>
+
+                @if (soFormControls.guestMode.value === 'existing') {
+                <div class="fields">
+                    <div class="wide">
+                        <app-searchable-select label="Select guest" formControlName="guestId" [options]="guests$"
+                            subscriptSizing="dynamic"
+                            [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
+                    </div>
+                </div>
+                }
+
+                @if (showGuestInfo && (soFormControls.guestMode.value === 'new' || soFormControls.guestId.value)) {
+                <div formGroupName="newGuestForm" class="guest-details">
+                    <app-guest-form [guestForm]="soFormControls.newGuestForm" [hotels$]="hotels$"
+                        [tourOperators$]="tourOperators$"></app-guest-form>
+                </div>
+                } @else if (!showGuestInfo && soFormControls.guestName.value) {
+                <p class="collapsed-summary">
+                    {{ soFormControls.guestName.value }}
+                    @if (soFormControls.guestArrivalDate.value) { · arrives {{ soFormControls.guestArrivalDate.value | date: 'dd MMM yyyy' }} }
+                    @if (soFormControls.guestDepartureDate.value) { · departs {{ soFormControls.guestDepartureDate.value | date: 'dd MMM yyyy' }} }
+                </p>
+                }
+
+                <input type="hidden" formControlName="guestName" />
+                <input type="hidden" formControlName="tourOperatorId" />
+                <input type="hidden" formControlName="guestArrivalDate" />
+                <input type="hidden" formControlName="guestDepartureDate" />
+                <input type="hidden" formControlName="guestArrivalLocation" />
+                <input type="hidden" formControlName="guestDepartureLocation" />
+                <input type="hidden" formControlName="fileRef" />
+            </section>
+
+            <!-- Reservations -->
+            <section class="card">
+                <div class="card-head">
+                    <h2>Reservations</h2>
+                    <span class="spacer"></span>
+                    <div class="reservation-actions">
+                        @for (btn of reservationTypeButtons; track btn.type) {
+                        <button mat-stroked-button type="button" [disabled]="!canAddReservations || isLocked"
+                            (click)="openReservationDialog(btn.type)">
+                            <mat-icon>add</mat-icon> {{ btn.label }}
+                        </button>
+                        }
+                    </div>
+                </div>
+                @if (!canAddReservations) {
+                <p class="hint">Choose the currency (and the guest's tour operator) to start adding reservations.</p>
+                }
+                @if (reservations.length === 0 && canAddReservations) {
+                <p class="hint">No reservations yet. Add arrivals, departures, excursions or accommodation above.</p>
+                }
+                @for (btn of reservationTypeButtons; track btn.type) {
+                <app-reservation-table [type]="btn.type" [reservations]="reservationsByType(btn.type)"
+                    [readonly]="isLocked" (edit)="openReservationDialog(btn.type, $event)"
+                    (remove)="removeReservation($event)">
+                </app-reservation-table>
+                }
+            </section>
+
+            <!-- Payments, credit notes, documents (saved orders) -->
+            @if (order) {
+            <section class="card payments-card">
+                <app-sales-order-payments [order]="order" />
+            </section>
+            }
+        </div>
+
+        <!-- Summary: always in view on wide screens -->
+        <aside class="so-side">
+            <section class="card summary">
+                <div class="total-label">Order total</div>
+                <div class="total">
+                    {{ soFormControls.currencyName.value || '' }}
+                    {{ (soFormControls.totalPrice.value ?? 0) | number: '1.2-2' }}
+                </div>
+                @if (order?.creditedTotal) {
+                <div class="sub">Credited {{ order?.creditedTotal | number: '1.2-2' }}</div>
+                }
+                <dl>
+                    <dt>Reservations</dt><dd>{{ activeReservationCount }}</dd>
+                    @for (s of reservationSummary; track s.label) {
+                    <dt class="indent">{{ s.label }}</dt><dd>{{ s.count }}</dd>
+                    }
+                    @if (soFormControls.partnerName.value) { <dt>Paid by</dt><dd>{{ soFormControls.partnerName.value }}</dd> }
+                    @if (soFormControls.tourOperatorName.value) { <dt>Tour operator</dt><dd>{{ soFormControls.tourOperatorName.value }}</dd> }
+                    @if (soFormControls.fileRef.value) { <dt>File ref.</dt><dd>{{ soFormControls.fileRef.value }}</dd> }
+                    @if (soFormControls.guestArrivalDate.value) {
+                    <dt>Stay</dt>
+                    <dd>
+                        {{ soFormControls.guestArrivalDate.value | date: 'dd MMM' }}
+                        – {{ soFormControls.guestDepartureDate.value | date: 'dd MMM yyyy' }}
+                    </dd>
+                    }
+                    @if (order?.salesRepName) { <dt>Sales rep</dt><dd>{{ order?.salesRepName }}</dd> }
+                </dl>
+                <mat-form-field appearance="outline" class="remarks" subscriptSizing="dynamic">
+                    <mat-label>Internal remarks</mat-label>
+                    <textarea matInput formControlName="remarks" rows="3"></textarea>
+                </mat-form-field>
+            </section>
+        </aside>
+    </form>
+</div>

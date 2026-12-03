@@ -1,4 +1,4 @@
-<mat-form-field appearance="outline" class="w-100">
+<mat-form-field appearance="outline" class="w-100" [subscriptSizing]="subscriptSizing">
     <mat-label>{{ label }}</mat-label>
     <mat-select [formControl]="internalControl" [multiple]="multiple" (blur)="onTouched()">
         @if (searchable) {

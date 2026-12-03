@@ -24,7 +24,16 @@
     <div class="form-row">
       <mat-form-field appearance="outline">
         <mat-label>Flight Number</mat-label>
-        <input matInput formControlName="flightNumber" />
+        <input matInput formControlName="flightNumber" [matAutocomplete]="flightAuto" placeholder="Type or pick a flight" />
+        <mat-autocomplete #flightAuto="matAutocomplete" (optionSelected)="onFlightPicked($event.option.value)"
+          [displayWith]="flightNumberOf">
+          @for (f of flightOptions$ | async; track f.id) {
+          <mat-option [value]="f">
+            <strong>{{ f.flightNumber }}</strong> · {{ f.time }} · {{ f.route }} <span class="airline">{{ f.airline }}</span>
+          </mat-option>
+          }
+        </mat-autocomplete>
+        <mat-hint>{{ flightHint }}</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Flight Time</mat-label>

@@ -9,7 +9,7 @@
     "test": "ng test",
     "check:boundaries": "node scripts/check-extension-boundaries.mjs",
     "test:functions": "firebase emulators:exec --only firestore --project demo-tops-rules \"cd functions && npm test\"",
-    "test:rules":"cd tests/rules && npm install --no-audit --no-fund && cd ../.. && firebase emulators:exec --only firestore --project demo-tops-rules \"cd tests/rules && npm test\""
+    "test:rules": "cd tests/rules && npm install --no-audit --no-fund && cd ../.. && firebase emulators:exec --only firestore --project demo-tops-rules \"cd tests/rules && npm test\""
   },
   "prettier": {
     "printWidth": 100,
@@ -39,6 +39,7 @@
     "chart.js": "^4.5.0",
     "ngx-mat-select-search": "^8.0.2",
     "papaparse": "^5.5.3",
+    "read-excel-file": "^9.3.20",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"

@@ -9,8 +9,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { Timestamp } from '@angular/fire/firestore';
-import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subject, combineLatest, firstValueFrom, of } from 'rxjs';
+import { catchError, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { Flight } from '../../flights/models/flight.model';
+import { FlightService } from '../../flights/services/flight.service';
 
 import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select';
 import { CurrencyName } from '../../../core/models/currency.model';
@@ -65,6 +68,7 @@ const CUSTOM = 'Custom';
     MatSelectModule,
     MatDatepickerModule,
     MatIconModule,
+    MatAutocompleteModule,
     SearchableSelectComponent,
   ],
   templateUrl: './reservation-dialog.html',
@@ -138,10 +142,59 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
     return this.type === ReservationType.EXCURSION ? 'Location' : 'To Location';
   }
 
+  // --- Flights from the schedule (arrivals / departures) ---
+  private flightService = inject(FlightService);
+  flightOptions$: Observable<Flight[]> = of([]);
+  private dayFlights: Flight[] = [];
+  flightHint = '';
+
+  /** Shows the flight number in the input after picking a flight object. */
+  flightNumberOf = (value: Flight | string | null): string =>
+    typeof value === 'string' ? value : (value?.flightNumber ?? '');
+
+  /** Picking a flight fills number and time (the time stays editable). */
+  onFlightPicked(flight: Flight): void {
+    this.form.patchValue({ flightNumber: flight.flightNumber, flightTime: flight.time });
+  }
+
+  /** Flights of the selected day and direction, filtered by what is typed. */
+  private setupFlights(): void {
+    if (!this.showFlight) return;
+    const direction = this.type === ReservationType.ARRIVAL ? 'ARRIVAL' : 'DEPARTURE';
+    const dateCtrl = this.form.get('date')!;
+    const numberCtrl = this.form.get('flightNumber')!;
+
+    const dayFlights$ = dateCtrl.valueChanges.pipe(
+      startWith(dateCtrl.value),
+      switchMap((date: Date | null) =>
+        date ? this.flightService.getForDay(date, direction).pipe(catchError(() => of([] as Flight[]))) : of([] as Flight[]),
+      ),
+    );
+    this.flightOptions$ = combineLatest([dayFlights$, numberCtrl.valueChanges.pipe(startWith(numberCtrl.value))]).pipe(
+      map(([flights, typed]) => {
+        this.dayFlights = flights;
+        const q = (typeof typed === 'string' ? typed : (typed?.flightNumber ?? '')).trim().toUpperCase();
+        this.flightHint = this.hintFor(flights, q, !!dateCtrl.value);
+        return q ? flights.filter((f) => [f.flightNumber, f.route, f.airline].join(' ').toUpperCase().includes(q)) : flights;
+      }),
+      takeUntil(this._onDestroy),
+    );
+  }
+
+  private hintFor(flights: Flight[], typed: string, hasDate: boolean): string {
+    if (!hasDate) return 'Pick the date first to see that day’s flights';
+    if (flights.length === 0) return 'No scheduled flights on this day: type the flight';
+    if (typed && !flights.some((f) => f.flightNumber === typed.replace(/\s+/g, ''))) {
+      return 'Not in the schedule for this day';
+    }
+    return `${flights.length} scheduled flight(s) on this day`;
+  }
+
   async ngOnInit(): Promise<void> {
     this.buildForm();
     this.applyValidators();
     this.setupListeners();
+    this.setupFlights();
 
     const [products, pricelists, currencies] = await Promise.all([
       firstValueFrom(this.productService.getAll()),
@@ -363,7 +416,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       guestName: this.data.guestName,
       tourOperatorId: this.data.tourOperatorId,
       date: raw.date ? Timestamp.fromDate(raw.date) : null,
-      flightNumber: raw.flightNumber || null,
+      flightNumber: this.flightNumberOf(raw.flightNumber).trim().toUpperCase().replace(/\s+/g, '') || null,
       flightTime: raw.flightTime || null,
       pickupTime: raw.pickupTime || null,
       fromLocation: this.resolveLocation(raw.fromLocationSelect, raw.fromLocationCustom),

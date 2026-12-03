@@ -205,6 +205,14 @@ service cloud.firestore {
       allow delete: if canDeleteTenantDoc();
     }
 
+    // Airport flight schedule of the company.
+    match /flights/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
     match /guides/{id} {
       allow read: if canReadTenantDoc();
       allow create: if canCreateTenantDoc();

@@ -41,6 +41,8 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
   @Input() optionValue: string | undefined = undefined; // Property to use for value
   @Input() optionText: string | undefined = undefined; // Property to display
   @Input() disabledValues: any[] = [];
+  /** 'dynamic' drops the empty space reserved under the field (for compact grids). */
+  @Input() subscriptSizing: 'fixed' | 'dynamic' = 'fixed';
 
   isDisabled(option: any): boolean {
     if (!this.disabledValues || !Array.isArray(this.disabledValues)) return false;

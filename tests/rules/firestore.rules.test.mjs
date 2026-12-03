@@ -48,6 +48,7 @@ const TENANT_COLLECTIONS = [
   'payments',
   'expenses',
   'remittances',
+  'flights',
 ];
 
 const USERS = {

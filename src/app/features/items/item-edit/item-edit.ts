@@ -104,6 +104,7 @@ export class ItemEditComponent implements OnInit {
       partnerName: [''],
       virtual: [false],
       virtualItemId: [null as string | null],
+      orderFromSupplier: [true],
       vehicleCategoryId: [null],
       vehicleCategoryName: [''],
 
@@ -167,6 +168,7 @@ export class ItemEditComponent implements OnInit {
         itemCategory: item.itemCategory,
         virtual: item.virtual || false,
         virtualItemId: item.virtualItemId ?? null,
+        orderFromSupplier: item.orderFromSupplier !== false,
         unitType: item.unitType,
         partnerId: item.partnerId,
         partnerName: item.partnerName,
@@ -212,6 +214,8 @@ export class ItemEditComponent implements OnInit {
       virtual: formVal.virtual,
       virtualItemId: linked?.id ?? null,
       virtualItemName: linked?.name ?? null,
+      // Virtual items are never ordered themselves (their chosen real item is).
+      orderFromSupplier: formVal.virtual ? false : formVal.orderFromSupplier !== false,
       unitType: formVal.unitType,
       partnerId: formVal.partnerId,
       partnerName: formVal.partnerName,

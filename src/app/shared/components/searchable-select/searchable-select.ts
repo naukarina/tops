@@ -75,7 +75,9 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
   }
 
   setDisabledState?(isDisabled: boolean): void {
-    isDisabled ? this.internalControl.disable() : this.internalControl.enable();
+    // No valueChanges: disabling is not a new value (it would report the old/empty value to the form).
+    if (isDisabled) this.internalControl.disable({ emitEvent: false });
+    else this.internalControl.enable({ emitEvent: false });
   }
 
   // --- Lifecycle Hooks ---

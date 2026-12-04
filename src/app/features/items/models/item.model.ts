@@ -48,4 +48,7 @@ export interface Item extends BaseDocument {
   virtual: boolean;
   virtualItemId?: string | null;
   virtualItemName?: string | null;
+  // false: in-house cost (own vehicles, own staff), never on a purchase order.
+  // Unset counts as true: the item is bought from its supplier.
+  orderFromSupplier?: boolean;
 }

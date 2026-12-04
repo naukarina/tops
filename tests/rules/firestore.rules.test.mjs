@@ -42,6 +42,7 @@ const TENANT_COLLECTIONS = [
   'features',
   'extAtsCatalog',
   'trips',
+  'purchase-orders',
   'vehicles',
   'drivers',
   'guides',
@@ -150,6 +151,20 @@ describe('business collections: staff see and change only their own company', ()
       });
     });
   }
+});
+
+describe('purchase orders: only drafts can be deleted', () => {
+  it('deletes a draft of its own company, never an issued one', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'purchase-orders', 'po-draft'), { companyId: KREOLA, status: 'DRAFT' });
+      await setDoc(doc(db, 'purchase-orders', 'po-issued'), { companyId: KREOLA, status: 'ISSUED' });
+      await setDoc(doc(db, 'purchase-orders', 'po-other-draft'), { companyId: OTHER, status: 'DRAFT' });
+    });
+    await assertFails(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-issued')));
+    await assertFails(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-other-draft')));
+    await assertSucceeds(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-draft')));
+  });
 });
 
 describe('credit notes: company-only and never deleted', () => {

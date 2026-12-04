@@ -1,0 +1,280 @@
+@use '../purchase-order-shared' as *;
+
+:host {
+  display: block;
+  background: #f4f7fa;
+  min-height: 100%;
+}
+
+.po-page {
+  @include po-page;
+  padding-top: 0;
+}
+
+.po-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 -1.5rem 1rem;
+  padding: 12px 1.5rem;
+  background: #f4f7fa;
+  border-bottom: 1px solid #e3e7ee;
+}
+
+.po-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 500;
+  }
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.chip {
+  padding: 1px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #eceff1;
+  color: #37474f;
+}
+
+.chip.st-draft { background: #fff8e1; color: #8d6e00; }
+.chip.st-issued { background: #e3f2fd; color: #0d47a1; }
+.chip.st-invoiced { background: #ede7f6; color: #4527a0; }
+.chip.st-paid { background: #e8f5e9; color: #1b5e20; }
+.chip.st-cancelled { background: #ffebee; color: #b71c1c; }
+
+.supplier {
+  font-size: 13px;
+  color: #37474f;
+}
+
+.po-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #e3f2fd;
+  color: #0d47a1;
+
+  &.cancelled {
+    background: #ffebee;
+    color: #b71c1c;
+  }
+}
+
+.po-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .po-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1101px) {
+  .po-side {
+    position: sticky;
+    top: 84px;
+  }
+}
+
+.po-main,
+.po-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.card {
+  @include po-card;
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1f2937;
+  }
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: start;
+
+  .wide {
+    grid-column: span 2;
+  }
+
+  &.two {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+.hint {
+  margin: 0;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.warn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: #fff3e0;
+  color: #b26a00;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.lines {
+  @include po-lines-table;
+
+  .warn-row td {
+    background: #fffaf0;
+  }
+
+  .warn-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    vertical-align: middle;
+    color: #b26a00;
+    cursor: help;
+  }
+
+  .cell {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1px solid #d6dbe3;
+    border-radius: 4px;
+    font: inherit;
+    background: #fff;
+  }
+
+  .wide-cell {
+    min-width: 180px;
+  }
+
+  .num-cell {
+    width: 80px;
+    text-align: right;
+  }
+
+  .c-date {
+    display: flex;
+    align-items: center;
+    min-width: 140px;
+
+    .cell {
+      width: 100px;
+    }
+  }
+
+  .c-remove {
+    width: 40px;
+  }
+}
+
+.summary {
+  .total-label {
+    color: #5f6368;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .total {
+    font-size: 28px;
+    font-weight: 600;
+    color: #1f2937;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+
+  dt {
+    color: #5f6368;
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  &.plain {
+    margin-top: 0;
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diff {
+  margin: 0;
+  font-size: 12px;
+  color: #b26a00;
+}

@@ -28,6 +28,12 @@ export const CREDIT_NOTE_SEQUENCE: Sequence = {
   field: 'creditNoteNumber',
 };
 
+export const PURCHASE_ORDER_SEQUENCE: Sequence = {
+  counter: 'purchaseOrders',
+  collection: 'purchase-orders',
+  field: 'poNumber',
+};
+
 export function counterRef(db: Firestore, companyId: string, seq: Sequence = SALES_ORDER_SEQUENCE): DocumentReference {
   return db.doc(`companies/${companyId}/counters/${seq.counter}`);
 }

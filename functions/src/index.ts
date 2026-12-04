@@ -4,7 +4,12 @@ import * as admin from 'firebase-admin';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import axios from 'axios';
 import { defineSecret } from 'firebase-functions/params';
-import { CREDIT_NOTE_SEQUENCE, assignOrderNumber, assignSequenceNumber } from './order-number';
+import {
+  CREDIT_NOTE_SEQUENCE,
+  PURCHASE_ORDER_SEQUENCE,
+  assignOrderNumber,
+  assignSequenceNumber,
+} from './order-number';
 // --- END ADD ---
 
 admin.initializeApp();
@@ -174,6 +179,18 @@ export const generateCreditNoteNumber = onDocumentCreated('credit-notes/{creditN
     await assignSequenceNumber(admin.firestore(), snapshot.ref, CREDIT_NOTE_SEQUENCE);
   } catch (error) {
     console.error('Error generating credit note number:', error);
+    throw error;
+  }
+});
+
+// Purchase-order numbers: one sequence per company (see order-number.ts).
+export const generatePurchaseOrderNumber = onDocumentCreated('purchase-orders/{purchaseOrderId}', async (event) => {
+  const snapshot = event.data;
+  if (!snapshot) return;
+  try {
+    await assignSequenceNumber(admin.firestore(), snapshot.ref, PURCHASE_ORDER_SEQUENCE);
+  } catch (error) {
+    console.error('Error generating purchase order number:', error);
     throw error;
   }
 });

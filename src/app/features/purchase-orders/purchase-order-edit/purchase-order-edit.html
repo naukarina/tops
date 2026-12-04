@@ -1,0 +1,260 @@
+<div class="po-page">
+    <header class="po-header">
+        <div class="po-title">
+            <a mat-icon-button routerLink="/purchase-orders" aria-label="Back to purchase orders">
+                <mat-icon>arrow_back</mat-icon>
+            </a>
+            <div>
+                <h1>{{ title }}</h1>
+                <div class="chips">
+                    <span class="chip" [class]="'chip st-' + (po?.status ?? 'DRAFT').toLowerCase()">
+                        {{ statusLabels[po?.status ?? 'DRAFT'] }}
+                    </span>
+                    @if (po?.supplierName) { <span class="supplier">{{ po?.supplierName }}</span> }
+                </div>
+            </div>
+        </div>
+
+        <div class="po-actions">
+            @if (po && po.status !== 'PAID' && po.status !== 'CANCELLED') {
+            <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="cancelPo()">
+                <mat-icon>cancel</mat-icon> Cancel PO
+            </button>
+            }
+            @if (po?.status === 'ISSUED') {
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="reopen()">
+                <mat-icon>edit</mat-icon> Back to draft
+            </button>
+            }
+            @if (po) {
+            <a mat-stroked-button [routerLink]="['/purchase-orders', po.id, 'print']" target="_blank">
+                <mat-icon>print</mat-icon> Print
+            </a>
+            }
+            @if (po && isDraft) {
+            <button mat-stroked-button color="primary" type="button" [disabled]="busy || lines.length === 0"
+                (click)="issue()">
+                <mat-icon>send</mat-icon> Issue
+            </button>
+            }
+            @if (isDraft) {
+            <button mat-flat-button color="primary" type="button" [disabled]="busy || !supplierId" (click)="save()">
+                <mat-icon>save</mat-icon> Save
+            </button>
+            }
+        </div>
+    </header>
+
+    @if (po?.status === 'CANCELLED') {
+    <div class="banner cancelled">
+        <mat-icon>block</mat-icon>
+        Cancelled {{ po?.cancelledAt?.toDate() | date: 'dd MMM yyyy' }}: {{ po?.cancelReason }}
+    </div>
+    } @else if (po && !isDraft) {
+    <div class="banner">
+        <mat-icon>lock</mat-icon>
+        Issued {{ po.issuedAt?.toDate() | date: 'dd MMM yyyy' }}. Lines are locked; use "Back to draft" to change them
+        before the supplier invoices.
+    </div>
+    }
+
+    <div class="po-grid">
+        <div class="po-main">
+            <!-- Supplier -->
+            <section class="card">
+                <h2>Supplier</h2>
+                <div class="fields">
+                    <div class="wide">
+                        <app-searchable-select label="Supplier or hotel" [options]="suppliers$" [searchable]="true"
+                            optionValue="id" optionText="name" subscriptSizing="dynamic" [ngModel]="supplierId"
+                            (ngModelChange)="onSupplierChange($event)" [disabled]="!isDraft || hasGeneratedLines">
+                        </app-searchable-select>
+                    </div>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Currency</mat-label>
+                        <mat-select [(ngModel)]="currencyName" [disabled]="!isDraft">
+                            @for (c of currencies; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>VAT % included</mat-label>
+                        <input matInput type="number" min="0" [(ngModel)]="vatPercent" [disabled]="!isDraft" />
+                    </mat-form-field>
+                </div>
+            </section>
+
+            <!-- Lines -->
+            <section class="card">
+                <div class="card-head">
+                    <h2>Lines</h2>
+                    @if (warningCount) {
+                    <span class="warn-chip">
+                        <mat-icon>warning</mat-icon> {{ warningCount }} out of date
+                    </span>
+                    }
+                    <span class="spacer"></span>
+                    @if (isDraft) {
+                    <button mat-stroked-button type="button" (click)="addLine()">
+                        <mat-icon>add</mat-icon> Add line
+                    </button>
+                    }
+                </div>
+
+                @if (lines.length === 0) {
+                <p class="hint">No lines yet. Add lines by hand (e.g. a hotel stay), or generate purchase orders from
+                    reservations on the list page.</p>
+                } @else {
+                <table class="lines">
+                    <thead>
+                        <tr>
+                            <th>Date</th><th>Voucher</th><th>Guest</th><th>Description</th>
+                            <th class="num">Qty</th><th class="num">Unit cost</th><th class="num">Total</th>
+                            @if (isDraft) { <th></th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (l of lines; track $index; let i = $index) {
+                        <tr [class.warn-row]="lineWarning(l)">
+                            @if (isDraft && !l.key) {
+                            <td class="c-date">
+                                <input class="cell" [matDatepicker]="dp" [(ngModel)]="l.serviceDate" />
+                                <mat-datepicker-toggle [for]="dp" class="dp-toggle"></mat-datepicker-toggle>
+                                <mat-datepicker #dp></mat-datepicker>
+                            </td>
+                            <td><input class="cell" [(ngModel)]="l.voucherRef" placeholder="Voucher" /></td>
+                            <td><input class="cell" [(ngModel)]="l.guestName" placeholder="Guest" /></td>
+                            <td><input class="cell wide-cell" [(ngModel)]="l.description" placeholder="What is bought" /></td>
+                            } @else {
+                            <td class="nowrap">
+                                {{ l.serviceDate | date: 'dd MMM yy' }}
+                                @if (lineWarning(l); as w) {
+                                <mat-icon class="warn-icon" [matTooltip]="w">warning</mat-icon>
+                                }
+                            </td>
+                            <td class="nowrap">{{ l.voucherRef }}</td>
+                            <td>{{ l.guestName }}</td>
+                            <td>{{ l.description }}</td>
+                            }
+                            @if (isDraft) {
+                            <td class="num"><input class="cell num-cell" type="number" min="0" [(ngModel)]="l.qty" /></td>
+                            <td class="num"><input class="cell num-cell" type="number" min="0" step="0.01"
+                                    [(ngModel)]="l.unitCost" /></td>
+                            } @else {
+                            <td class="num">{{ l.qty }}</td>
+                            <td class="num">{{ l.unitCost | number: '1.2-2' }}</td>
+                            }
+                            <td class="num">{{ lineTotal(l) | number: '1.2-2' }}</td>
+                            @if (isDraft) {
+                            <td class="c-remove">
+                                <button mat-icon-button type="button" (click)="removeLine(i)" aria-label="Remove line">
+                                    <mat-icon>close</mat-icon>
+                                </button>
+                            </td>
+                            }
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+                }
+            </section>
+
+            <!-- Remarks -->
+            <section class="card">
+                <h2>Remarks</h2>
+                <div class="fields two">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>For the supplier (printed)</mat-label>
+                        <textarea matInput rows="3" [(ngModel)]="remarks" [disabled]="!isDraft"></textarea>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Internal remarks</mat-label>
+                        <textarea matInput rows="3" [(ngModel)]="internalRemarks" [disabled]="!isDraft"></textarea>
+                    </mat-form-field>
+                </div>
+            </section>
+        </div>
+
+        <!-- Summary, supplier invoice and payment -->
+        <aside class="po-side">
+            <section class="card summary">
+                <div class="total-label">Total {{ currencyName }}</div>
+                <div class="total">{{ total | number: '1.2-2' }}</div>
+                <dl>
+                    <dt>Excl. VAT</dt><dd>{{ total - vatAmount | number: '1.2-2' }}</dd>
+                    <dt>VAT {{ vatPercent || 0 }} %</dt><dd>{{ vatAmount | number: '1.2-2' }}</dd>
+                    <dt>Lines</dt><dd>{{ lines.length }}</dd>
+                    @if (po?.dateFrom) {
+                    <dt>Service dates</dt>
+                    <dd>{{ po?.dateFrom?.toDate() | date: 'dd MMM' }} – {{ po?.dateTo?.toDate() | date: 'dd MMM yyyy' }}</dd>
+                    }
+                    @if (po?.supplierEmail) { <dt>Email</dt><dd>{{ po?.supplierEmail }}</dd> }
+                </dl>
+            </section>
+
+            @if (po && (po.status === 'ISSUED' || po.status === 'INVOICED' || po.supplierInvoice)) {
+            <section class="card">
+                <h2>Supplier invoice</h2>
+                @if (po.status === 'ISSUED' || po.status === 'INVOICED') {
+                <div class="stack">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Invoice number</mat-label>
+                        <input matInput [(ngModel)]="invoiceNumber" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Invoice date</mat-label>
+                        <input matInput [matDatepicker]="invPicker" [(ngModel)]="invoiceDate" />
+                        <mat-datepicker-toggle matSuffix [for]="invPicker"></mat-datepicker-toggle>
+                        <mat-datepicker #invPicker></mat-datepicker>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Amount invoiced ({{ po.currencyName }})</mat-label>
+                        <input matInput type="number" min="0" step="0.01" [(ngModel)]="invoiceAmount" />
+                    </mat-form-field>
+                    @if (invoiceAmount != null && invoiceAmount !== po.total) {
+                    <p class="diff">Differs from the PO by {{ invoiceAmount - po.total | number: '1.2-2' }}.</p>
+                    }
+                    <button mat-stroked-button color="primary" type="button" [disabled]="busy" (click)="recordInvoice()">
+                        <mat-icon>receipt</mat-icon> {{ po.supplierInvoice ? 'Update invoice' : 'Record invoice' }}
+                    </button>
+                </div>
+                } @else {
+                <dl class="plain">
+                    <dt>Number</dt><dd>{{ po.supplierInvoice?.number }}</dd>
+                    <dt>Date</dt><dd>{{ po.supplierInvoice?.date?.toDate() | date: 'dd MMM yyyy' }}</dd>
+                    <dt>Amount</dt><dd>{{ po.supplierInvoice?.amount | number: '1.2-2' }}</dd>
+                </dl>
+                }
+            </section>
+            }
+
+            @if (po?.status === 'INVOICED') {
+            <section class="card">
+                <h2>Payment</h2>
+                <div class="stack">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Paid on</mat-label>
+                        <input matInput [matDatepicker]="paidPicker" [(ngModel)]="paidAt" />
+                        <mat-datepicker-toggle matSuffix [for]="paidPicker"></mat-datepicker-toggle>
+                        <mat-datepicker #paidPicker></mat-datepicker>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Reference (transfer, cheque…)</mat-label>
+                        <input matInput [(ngModel)]="paymentRef" />
+                    </mat-form-field>
+                    <button mat-flat-button color="primary" type="button" [disabled]="busy" (click)="markPaid()">
+                        <mat-icon>payments</mat-icon> Mark as paid
+                    </button>
+                </div>
+            </section>
+            } @else if (po?.status === 'PAID') {
+            <section class="card">
+                <h2>Payment</h2>
+                <dl class="plain">
+                    <dt>Paid on</dt><dd>{{ po?.paidAt?.toDate() | date: 'dd MMM yyyy' }}</dd>
+                    @if (po?.paymentRef) { <dt>Reference</dt><dd>{{ po?.paymentRef }}</dd> }
+                </dl>
+            </section>
+            }
+        </aside>
+    </div>
+</div>

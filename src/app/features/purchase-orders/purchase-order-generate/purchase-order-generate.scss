@@ -1,0 +1,108 @@
+@use '../purchase-order-shared' as *;
+
+.gen-page {
+  @include po-page;
+}
+
+.gen-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .sub {
+    margin: 4px 0 0;
+    color: #5f6368;
+    font-size: 13px;
+  }
+}
+
+.card {
+  @include po-card;
+  margin-bottom: 1rem;
+}
+
+// Bootstrap's global .card is a flex column; these two are rows.
+.period,
+.summary {
+  flex-direction: row;
+}
+
+.period {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  .stats {
+    display: flex;
+    gap: 20px;
+    color: #5f6368;
+    font-size: 13px;
+  }
+
+  .n {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1f2937;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.problems {
+  margin-bottom: 1rem;
+
+  .warn {
+    color: #b26a00;
+    margin-right: 6px;
+  }
+}
+
+.supplier.off {
+  opacity: 0.55;
+}
+
+.supplier-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+
+  .supplier-name {
+    font-weight: 600;
+  }
+
+  .supplier-total {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.muted {
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.lines {
+  @include po-lines-table;
+}
+
+.empty {
+  color: #5f6368;
+}

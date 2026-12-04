@@ -19,6 +19,14 @@
             </div>
 
             @if (!form.get('virtual')?.value) {
+            <div class="form-row mb-3">
+                <mat-slide-toggle formControlName="orderFromSupplier" color="primary">
+                    Order from the supplier (purchase orders)
+                </mat-slide-toggle>
+            </div>
+            <p class="hint">Turn off for in-house costs, such as your own vehicles or staff: they never go on a
+                purchase order.</p>
+
             <div class="form-row">
                 <mat-form-field appearance="outline">
                     <mat-label>Option for virtual item</mat-label>

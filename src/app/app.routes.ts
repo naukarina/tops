@@ -300,6 +300,59 @@ export const routes: Routes = [
       },
     ],
   },
+  // --- Purchase orders to suppliers (feature key: purchase-orders) ---
+  {
+    path: 'purchase-orders',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Purchase orders' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('purchase-orders', 'readonly')],
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-list/purchase-order-list').then(
+            (m) => m.PurchaseOrderListComponent,
+          ),
+      },
+      {
+        path: 'generate',
+        canActivate: [featureGuard('purchase-orders', 'user')],
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-generate/purchase-order-generate').then(
+            (m) => m.PurchaseOrderGenerateComponent,
+          ),
+        data: { breadcrumb: 'Generate' },
+      },
+      {
+        path: 'new',
+        canActivate: [featureGuard('purchase-orders', 'user')],
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-edit/purchase-order-edit').then(
+            (m) => m.PurchaseOrderEditComponent,
+          ),
+        data: { breadcrumb: 'New' },
+      },
+      {
+        path: 'edit/:id',
+        canActivate: [featureGuard('purchase-orders', 'readonly')],
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-edit/purchase-order-edit').then(
+            (m) => m.PurchaseOrderEditComponent,
+          ),
+        data: { breadcrumb: 'Edit' },
+      },
+      {
+        // Printable: no header or side menu.
+        path: ':id/print',
+        canActivate: [featureGuard('purchase-orders', 'readonly')],
+        loadComponent: () =>
+          import('./features/purchase-orders/purchase-order-print/purchase-order-print').then(
+            (m) => m.PurchaseOrderPrintComponent,
+          ),
+        data: { breadcrumb: 'Print', showHeader: false, showSidenav: false },
+      },
+    ],
+  },
   // --- Flight schedule (feature key: flights) ---
   {
     path: 'flights',

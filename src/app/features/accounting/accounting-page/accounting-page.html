@@ -1,0 +1,428 @@
+<div class="acc-page">
+    <header class="acc-header">
+        <div>
+            <h1>Accounting</h1>
+            <p class="sub">Daily finance work: orders to finalize and invoice, open balances, supplier payments, credit
+                notes and money held by sales reps.</p>
+        </div>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+            <mat-label>Search</mat-label>
+            <mat-icon matIconPrefix>search</mat-icon>
+            <input matInput [(ngModel)]="search" placeholder="Number, guest, partner, supplier…" />
+            @if (search) {
+            <button matIconSuffix mat-icon-button type="button" aria-label="Clear" (click)="search = ''">
+                <mat-icon>close</mat-icon>
+            </button>
+            }
+        </mat-form-field>
+    </header>
+
+    @if (vm$ | async; as vm) {
+    <!-- Overview: one tile per list; a click opens its tab -->
+    <div class="tiles">
+        <button type="button" class="tile" [class.active]="tab === 0" [class.todo]="toFinalize(vm).length" (click)="tab = 0">
+            <span class="n">{{ toFinalize(vm).length }}</span>
+            <span class="label">To finalize</span>
+        </button>
+        <button type="button" class="tile" [class.active]="tab === 1" [class.todo]="toInvoice(vm).length" (click)="tab = 1">
+            <span class="n">{{ toInvoice(vm).length }}</span>
+            <span class="label">Invoices to send</span>
+        </button>
+        <button type="button" class="tile" [class.active]="tab === 2" [class.todo]="openBalances(vm).length" (click)="tab = 2">
+            <span class="n">{{ openBalances(vm).length }}</span>
+            <span class="label">Open balances</span>
+        </button>
+        <button type="button" class="tile" [class.active]="tab === 3" [class.todo]="purchaseOrders(vm).length" (click)="tab = 3">
+            <span class="n">{{ purchaseOrders(vm).length }}</span>
+            <span class="label">POs to pay</span>
+        </button>
+        <button type="button" class="tile" [class.active]="tab === 4" [class.todo]="refundsDue(vm)" (click)="tab = 4">
+            <span class="n">{{ refundsDue(vm) }}</span>
+            <span class="label">Refunds due</span>
+        </button>
+        <button type="button" class="tile" [class.active]="tab === 5" [class.todo]="vm.collectors.length" (click)="tab = 5">
+            <span class="n">{{ collectedTotalBase(vm) | number: '1.0-0' }}</span>
+            <span class="label">{{ baseCurrency }} with sales reps</span>
+        </button>
+    </div>
+
+    <mat-tab-group animationDuration="0ms" class="tabs" [(selectedIndex)]="tab">
+        <!-- 1. Draft orders whose services are over -->
+        <mat-tab label="To finalize">
+            <section class="card">
+                <div class="card-head">
+                    <p class="hint">Draft orders. Finalizing locks an order and makes it ready to invoice; the order
+                        page says what still blocks it.</p>
+                    <mat-slide-toggle [(ngModel)]="onlyServicesOver">Only finished stays</mat-slide-toggle>
+                </div>
+                @let finalizeRows = toFinalize(vm);
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Guest / partner</th>
+                            <th>Stay</th>
+                            <th>Ended</th>
+                            <th class="num">Total</th>
+                            <th>Payment</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of finalizeRows; track r.order.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/sales-orders', 'edit', r.order.id]">{{ orderNo(r.order) }}</a></td>
+                            <td>
+                                <div>{{ r.order.guestName || '—' }}</div>
+                                <div class="muted">{{ r.order.partnerName }}</div>
+                            </td>
+                            <td class="nowrap">
+                                @if (r.endDate) {
+                                {{ r.order.guestArrivalDate?.toDate() | date: 'dd MMM' }} – {{ r.endDate | date: 'dd MMM yyyy' }}
+                                } @else { <span class="muted">No dates</span> }
+                            </td>
+                            <td class="nowrap" [class.late]="(r.daysSince ?? 0) > 7">
+                                {{ r.servicesOver ? ago(r.daysSince) + ' ago' : (r.endDate ? 'Not yet' : '') }}
+                            </td>
+                            <td class="num">{{ r.order.currencyName }} {{ r.summary.total | number: '1.2-2' }}</td>
+                            <td><span class="state" [class]="'state s-' + r.summary.state.toLowerCase()">{{ stateLabels[r.summary.state] }}</span></td>
+                            <td class="actions">
+                                <a mat-stroked-button [routerLink]="['/sales-orders', 'edit', r.order.id]">Open</a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="7" class="empty">Nothing to finalize.</td></tr>
+                        }
+                    </tbody>
+                    @if (finalizeRows.length) {
+                    <tfoot>
+                        <tr>
+                            <td colspan="4">{{ finalizeRows.length }} order(s)</td>
+                            <td class="num">
+                                @for (t of orderTotals(finalizeRows); track t.currencyName) {
+                                <div>{{ t.currencyName }} {{ t.amount | number: '1.2-2' }}</div>
+                                }
+                            </td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                    }
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 2. Finalized orders whose invoice was not sent -->
+        <mat-tab label="Invoices to send">
+            <section class="card">
+                <p class="hint">Finalized orders. Print the invoice, send it, then mark it as sent.</p>
+                @let invoiceRows = toInvoice(vm);
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Guest / partner</th>
+                            <th>Finalized</th>
+                            <th class="num">Amount</th>
+                            <th>Payment</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of invoiceRows; track r.order.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/sales-orders', 'edit', r.order.id]">{{ orderNo(r.order) }}</a></td>
+                            <td>
+                                <div>{{ r.order.guestName || '—' }}</div>
+                                <div class="muted">{{ r.order.partnerName }}</div>
+                            </td>
+                            <td class="nowrap">
+                                {{ r.order.finalizedAt?.toDate() | date: 'dd MMM yyyy' }}
+                                <span class="muted" [class.late]="(r.daysSince ?? 0) > 3">{{ ago(r.daysSince) }}</span>
+                            </td>
+                            <td class="num">{{ r.order.currencyName }} {{ r.summary.total | number: '1.2-2' }}</td>
+                            <td><span class="state" [class]="'state s-' + r.summary.state.toLowerCase()">{{ stateLabels[r.summary.state] }}</span></td>
+                            <td class="actions">
+                                <a mat-icon-button [routerLink]="['/sales-orders', r.order.id, 'invoice']" target="_blank"
+                                    matTooltip="Print the invoice"><mat-icon>print</mat-icon></a>
+                                @if (canEdit$ | async) {
+                                <button mat-stroked-button color="primary" type="button" [disabled]="busy"
+                                    (click)="markInvoiceSent(r.order)"><mat-icon>send</mat-icon> Mark sent</button>
+                                }
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="6" class="empty">Every finalized order has been invoiced.</td></tr>
+                        }
+                    </tbody>
+                    @if (invoiceRows.length) {
+                    <tfoot>
+                        <tr>
+                            <td colspan="3">{{ invoiceRows.length }} invoice(s)</td>
+                            <td class="num">
+                                @for (t of orderTotals(invoiceRows); track t.currencyName) {
+                                <div>{{ t.currencyName }} {{ t.amount | number: '1.2-2' }}</div>
+                                }
+                            </td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                    }
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 3. Finalized orders not fully paid (or overpaid) -->
+        <mat-tab label="Open balances">
+            <section class="card">
+                <p class="hint">Finalized orders not fully paid, oldest first. Credit notes are deducted; overpaid
+                    orders need a refund.</p>
+                @let balanceRows = openBalances(vm);
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Guest / partner</th>
+                            <th>Invoiced</th>
+                            <th class="num">Due</th>
+                            <th class="num">Paid</th>
+                            <th class="num">Balance</th>
+                            <th>State</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of balanceRows; track r.order.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/sales-orders', 'edit', r.order.id]">{{ orderNo(r.order) }}</a></td>
+                            <td>
+                                <div>{{ r.order.guestName || '—' }}</div>
+                                <div class="muted">{{ r.order.partnerName }}</div>
+                            </td>
+                            <td class="nowrap">
+                                @if (r.order.invoiceSentAt) {
+                                {{ r.order.invoiceSentAt.toDate() | date: 'dd MMM yyyy' }}
+                                } @else { <span class="muted" matTooltip="Finalized, invoice not marked as sent">Not sent</span> }
+                                <span class="muted" [class.late]="(r.daysSince ?? 0) > 30">{{ ago(r.daysSince) }}</span>
+                            </td>
+                            <td class="num">{{ r.summary.total | number: '1.2-2' }}</td>
+                            <td class="num">{{ r.summary.paid | number: '1.2-2' }}</td>
+                            <td class="num strong" [class.refund]="r.summary.balance < 0">
+                                {{ r.order.currencyName }} {{ r.summary.balance | number: '1.2-2' }}
+                            </td>
+                            <td>
+                                <span class="state" [class]="'state s-' + r.summary.state.toLowerCase()">{{ stateLabels[r.summary.state] }}</span>
+                                @if (r.summary.warnings.length) {
+                                <mat-icon class="warn" [matTooltip]="r.summary.warnings.join('\n')">warning</mat-icon>
+                                }
+                            </td>
+                            <td class="actions">
+                                <a mat-stroked-button [routerLink]="['/sales-orders', 'edit', r.order.id]">Payments</a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="8" class="empty">No open balances.</td></tr>
+                        }
+                    </tbody>
+                    @if (balanceRows.length) {
+                    <tfoot>
+                        <tr>
+                            <td colspan="5">{{ balanceRows.length }} order(s)</td>
+                            <td class="num">
+                                @for (t of balanceTotals(balanceRows); track t.currencyName) {
+                                <div>{{ t.currencyName }} {{ t.amount | number: '1.2-2' }}</div>
+                                }
+                            </td>
+                            <td colspan="2"></td>
+                        </tr>
+                    </tfoot>
+                    }
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 4. Purchase orders to pay -->
+        <mat-tab label="POs to pay">
+            <section class="card">
+                <p class="hint">Issued purchase orders. Those with a supplier invoice come first: they are the ones to
+                    pay. Record the payment on the purchase order.</p>
+                @let poRows = purchaseOrders(vm);
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>PO</th>
+                            <th>Supplier</th>
+                            <th>Status</th>
+                            <th>Supplier invoice</th>
+                            <th class="num">PO total</th>
+                            <th class="num">To pay</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of poRows; track r.po.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/purchase-orders', 'edit', r.po.id]">{{ r.po.poNumber > 0 ? r.po.poNumber : '…' }}</a></td>
+                            <td>{{ r.po.supplierName }}</td>
+                            <td><span class="chip" [class]="'chip st-' + r.po.status.toLowerCase()">{{ poStatusLabels[r.po.status] }}</span></td>
+                            <td class="nowrap">
+                                @if (r.po.supplierInvoice; as inv) {
+                                {{ inv.number }} · {{ inv.date.toDate() | date: 'dd MMM yyyy' }}
+                                <span class="muted" [class.late]="(r.daysSince ?? 0) > 30">{{ ago(r.daysSince) }}</span>
+                                } @else { <span class="muted">Not received</span> }
+                            </td>
+                            <td class="num">{{ r.po.total | number: '1.2-2' }}</td>
+                            <td class="num strong">
+                                @if (r.invoiceDiffers) {
+                                <mat-icon class="warn" matTooltip="The supplier invoice differs from the PO total">warning</mat-icon>
+                                }
+                                {{ r.po.currencyName }} {{ r.amountDue | number: '1.2-2' }}
+                            </td>
+                            <td class="actions">
+                                <a mat-stroked-button [routerLink]="['/purchase-orders', 'edit', r.po.id]">Open</a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="7" class="empty">No purchase orders to pay.</td></tr>
+                        }
+                    </tbody>
+                    @if (poRows.length) {
+                    <tfoot>
+                        <tr>
+                            <td colspan="5">{{ poRows.length }} purchase order(s)</td>
+                            <td class="num">
+                                @for (t of poTotals(vm); track t.currencyName) {
+                                <div>{{ t.currencyName }} {{ t.amount | number: '1.2-2' }}</div>
+                                }
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                    }
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 5. Credit notes -->
+        <mat-tab label="Credit notes">
+            <section class="card">
+                <div class="card-head">
+                    <p class="hint">Credit notes, newest first. "Refund due" means the order is now overpaid: pay it
+                        back from the order's payments.</p>
+                    <mat-slide-toggle [(ngModel)]="onlyRefundsDue">Only refunds due</mat-slide-toggle>
+                </div>
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Credit note</th>
+                            <th>Date</th>
+                            <th>Order</th>
+                            <th>Guest / partner</th>
+                            <th>Reason</th>
+                            <th class="num">Amount</th>
+                            <th class="num">Refunded</th>
+                            <th class="num">Refund due</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of creditNotes(vm); track r.note.id) {
+                        <tr>
+                            <td class="nowrap">{{ r.note.creditNoteNumber > 0 ? r.note.creditNoteNumber : '…' }}</td>
+                            <td class="nowrap">{{ r.note.issuedAt.toDate() | date: 'dd MMM yyyy' }}</td>
+                            <td class="nowrap">
+                                <a [routerLink]="['/sales-orders', 'edit', r.note.salesOrderId]">{{ r.note.orderNumber ? orderNo({ orderNumber: r.note.orderNumber }) : 'Order' }}</a>
+                            </td>
+                            <td>
+                                <div>{{ r.note.guestName || '—' }}</div>
+                                <div class="muted">{{ r.note.partnerName }}</div>
+                            </td>
+                            <td class="reason">{{ r.note.reason }}</td>
+                            <td class="num">{{ r.note.currencyName }} {{ r.note.total | number: '1.2-2' }}</td>
+                            <td class="num">{{ r.refunded ? (r.refunded | number: '1.2-2') : '' }}</td>
+                            <td class="num strong" [class.refund]="r.refundDue > 0">{{ r.refundDue ? (r.refundDue | number: '1.2-2') : '' }}</td>
+                            <td class="actions">
+                                <a mat-icon-button [routerLink]="['/sales-orders', r.note.salesOrderId, 'credit-note', r.note.id]"
+                                    target="_blank" matTooltip="Print the credit note"><mat-icon>print</mat-icon></a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="9" class="empty">{{ onlyRefundsDue ? 'No refunds due.' : 'No credit notes yet.' }}</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 6. Money with sales reps -->
+        <mat-tab label="Remittance">
+            <section class="card">
+                <p class="hint">Payments sales reps collected and have not handed over yet. Create the remittance on
+                    the rep's page.</p>
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Sales rep</th>
+                            <th>Not handed over</th>
+                            <th>Oldest payment</th>
+                            <th class="num">≈ {{ baseCurrency }}</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (c of vm.collectors; track c.userId) {
+                        <tr>
+                            <td>{{ c.name }}</td>
+                            <td>
+                                @for (g of c.groups; track g.method + g.currencyName) {
+                                <div>{{ methodLabels[g.method] }}: {{ g.currencyName }} {{ g.total | number: '1.2-2' }}
+                                    <span class="muted">({{ g.count }})</span></div>
+                                }
+                            </td>
+                            <td class="nowrap">
+                                {{ c.oldest | date: 'dd MMM yyyy' }}
+                            </td>
+                            <td class="num strong">{{ c.totalBase | number: '1.2-2' }}</td>
+                            <td class="actions">
+                                <a mat-stroked-button routerLink="/sales-reps" [queryParams]="{ rep: c.userId }">Remit</a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="5" class="empty">All collected money has been handed over.</td></tr>
+                        }
+                    </tbody>
+                </table>
+
+                <h3>Latest remittances</h3>
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Sales rep</th>
+                            <th>Method</th>
+                            <th class="num">Payments</th>
+                            <th class="num">Expenses</th>
+                            <th class="num">Handed over</th>
+                            <th>Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of vm.recentRemittances; track r.id) {
+                        <tr>
+                            <td class="nowrap">{{ r.remittedAt.toDate() | date: 'dd MMM yyyy HH:mm' }}</td>
+                            <td>{{ r.salesRepName }}</td>
+                            <td>{{ methodLabels[r.method] }}</td>
+                            <td class="num">{{ r.paymentsTotal | number: '1.2-2' }} <span class="muted">({{ r.paymentIds.length }})</span></td>
+                            <td class="num">{{ r.expensesTotal ? (r.expensesTotal | number: '1.2-2') : '' }}</td>
+                            <td class="num strong">{{ r.currencyName }} {{ r.amount | number: '1.2-2' }}</td>
+                            <td class="muted">{{ r.remarks }}</td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="7" class="empty">No remittances yet.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </mat-tab>
+    </mat-tab-group>
+    }
+</div>

@@ -545,7 +545,10 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     }
     if (o.status === SalesOrderStatus.FINALIZED) {
       const by = o.finalizedByName ? ` by ${o.finalizedByName}` : '';
-      return `Finalized${by}: ready for invoicing. Reopen it to make changes.`;
+      const sent = o.invoiceSentAt
+        ? ` Invoice sent on ${o.invoiceSentAt.toDate().toLocaleDateString()}${o.invoiceSentByName ? ` by ${o.invoiceSentByName}` : ''}.`
+        : ' Invoice not sent yet.';
+      return `Finalized${by}: ready for invoicing.${sent} Reopen it to make changes.`;
     }
     if (o.status === SalesOrderStatus.CANCELLED) return 'Cancelled';
     return null;

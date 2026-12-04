@@ -92,6 +92,20 @@ export class SalesOrderService extends BaseService<SalesOrder> {
         finalizedAt: null,
         finalizedBy: null,
         finalizedByName: null,
+        invoiceSentAt: null,
+        invoiceSentByName: null,
+      }),
+    ]);
+  }
+
+  /** Records (or, with sent = false, clears) that the invoice of a finalized order was sent. */
+  async setInvoiceSent(order: SalesOrder, sent: boolean): Promise<void> {
+    if (order.status !== SalesOrderStatus.FINALIZED) throw new Error('Only finalized orders are invoiced.');
+    const profile = this.authService.currentUserProfile!;
+    await this.commitBatch([
+      this.updateOp(order.id, {
+        invoiceSentAt: sent ? Timestamp.now() : null,
+        invoiceSentByName: sent ? profile.displayName : null,
       }),
     ]);
   }

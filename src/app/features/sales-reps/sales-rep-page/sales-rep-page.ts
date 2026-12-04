@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { BehaviorSubject, Observable, combineLatest, firstValueFrom, of } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 
@@ -85,6 +85,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 })
 export class SalesRepPageComponent {
   private authService = inject(AuthService);
+  private route = inject(ActivatedRoute);
   private salesOrderService = inject(SalesOrderService);
   private paymentService = inject(PaymentService);
   private expenseService = inject(ExpenseService);
@@ -112,7 +113,9 @@ export class SalesRepPageComponent {
       const me = this.authService.currentUserProfile;
       const visible = admin ? reps : reps.filter((r) => r.id === me?.id);
       if (!this.repId$.value) {
-        const preferred = visible.find((r) => r.id === me?.id) ?? visible[0];
+        // ?rep=<uid> (e.g. from the accounting page) picks that rep.
+        const wanted = this.route.snapshot.queryParamMap.get('rep');
+        const preferred = visible.find((r) => r.id === wanted) ?? visible.find((r) => r.id === me?.id) ?? visible[0];
         if (preferred) this.repId$.next(preferred.id);
       }
       return visible;

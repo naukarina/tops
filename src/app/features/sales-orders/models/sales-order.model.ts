@@ -38,6 +38,9 @@ export interface SalesOrder extends BaseDocument {
   finalizedAt?: Timestamp | null;
   finalizedBy?: string | null;
   finalizedByName?: string | null;
+  // Set when the invoice (the finalized order) was sent to the guest/partner; cleared when reopened.
+  invoiceSentAt?: Timestamp | null;
+  invoiceSentByName?: string | null;
   // Order details
   orderNumber: number;
   status: SalesOrderStatus;

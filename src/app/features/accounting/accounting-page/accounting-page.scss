@@ -1,0 +1,196 @@
+@use '../../purchase-orders/purchase-order-shared' as *;
+
+.acc-page {
+  @include po-page;
+}
+
+.acc-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .sub {
+    margin: 4px 0 0;
+    color: #5f6368;
+    font-size: 13px;
+  }
+
+  .search {
+    width: 320px;
+  }
+}
+
+// One tile per list, clickable.
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 1rem;
+}
+
+.tile {
+  @include po-card;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+
+  .n {
+    font-size: 24px;
+    font-weight: 600;
+    color: #9aa0a6;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .label {
+    color: #5f6368;
+    font-size: 13px;
+  }
+
+  &.todo .n {
+    color: #1f2937;
+  }
+
+  &.active {
+    border-color: #3f51b5;
+  }
+
+  &:hover {
+    box-shadow: 0 2px 6px rgba(16, 24, 40, 0.15);
+  }
+}
+
+.tabs {
+  // The tiles already name the lists; keep the tab bar compact.
+  ::ng-deep .mat-mdc-tab-body-content {
+    padding-top: 12px;
+  }
+}
+
+.card {
+  @include po-card;
+  // Bootstrap's global .card is a flex column; this one flows normally.
+  display: block;
+
+  h3 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 15px;
+    font-weight: 500;
+  }
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hint {
+  margin: 0 0 8px;
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.grid {
+  @include po-lines-table;
+
+  tfoot td {
+    border-top: 1px solid #e3e7ee;
+    border-bottom: none;
+    font-weight: 600;
+    color: #374151;
+  }
+
+  .actions {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .reason {
+    max-width: 260px;
+  }
+}
+
+.muted {
+  color: #5f6368;
+  font-size: 12px;
+}
+
+.late {
+  color: #c62828 !important;
+  font-weight: 500;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.refund {
+  color: #b71c1c;
+}
+
+.empty {
+  color: #5f6368;
+  text-align: center;
+  padding: 24px 8px !important;
+}
+
+.warn {
+  vertical-align: middle;
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #e65100;
+}
+
+.state,
+.chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #eceff1;
+}
+
+.s-paid {
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.s-partly_paid,
+.s-unpaid {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.s-overpaid {
+  background: #ffebee;
+  color: #b71c1c;
+}
+
+.st-issued {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
+.st-invoiced {
+  background: #ede7f6;
+  color: #4527a0;
+}

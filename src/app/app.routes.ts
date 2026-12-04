@@ -300,6 +300,14 @@ export const routes: Routes = [
       },
     ],
   },
+  // --- Accounting: daily finance lists (feature key: accounting) ---
+  {
+    path: 'accounting',
+    canActivate: [authGuard, featureGuard('accounting', 'readonly')],
+    data: { breadcrumb: 'Accounting' },
+    loadComponent: () =>
+      import('./features/accounting/accounting-page/accounting-page').then((m) => m.AccountingPageComponent),
+  },
   // --- Purchase orders to suppliers (feature key: purchase-orders) ---
   {
     path: 'purchase-orders',

@@ -303,10 +303,45 @@ export const routes: Routes = [
   // --- Accounting: daily finance lists (feature key: accounting) ---
   {
     path: 'accounting',
-    canActivate: [authGuard, featureGuard('accounting', 'readonly')],
+    canActivate: [authGuard],
     data: { breadcrumb: 'Accounting' },
-    loadComponent: () =>
-      import('./features/accounting/accounting-page/accounting-page').then((m) => m.AccountingPageComponent),
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('accounting', 'readonly')],
+        loadComponent: () =>
+          import('./features/accounting/accounting-page/accounting-page').then((m) => m.AccountingPageComponent),
+      },
+      // Grouped invoices to partners (one invoice per month or per file).
+      {
+        path: 'group-invoices',
+        canActivate: [featureGuard('accounting', 'readonly')],
+        data: { breadcrumb: 'Grouped invoices' },
+        loadComponent: () =>
+          import('./features/group-invoices/group-invoice-list/group-invoice-list').then((m) => m.GroupInvoiceListComponent),
+      },
+      {
+        path: 'group-invoices/new',
+        canActivate: [featureGuard('accounting', 'user')],
+        data: { breadcrumb: 'New grouped invoices' },
+        loadComponent: () =>
+          import('./features/group-invoices/group-invoice-create/group-invoice-create').then((m) => m.GroupInvoiceCreateComponent),
+      },
+      {
+        path: 'group-invoices/:id',
+        canActivate: [featureGuard('accounting', 'readonly')],
+        data: { breadcrumb: 'Grouped invoice' },
+        loadComponent: () =>
+          import('./features/group-invoices/group-invoice-edit/group-invoice-edit').then((m) => m.GroupInvoiceEditComponent),
+      },
+      {
+        path: 'group-invoices/:id/print',
+        canActivate: [featureGuard('accounting', 'readonly')],
+        data: { showHeader: false, showSidenav: false },
+        loadComponent: () =>
+          import('./features/group-invoices/group-invoice-print/group-invoice-print').then((m) => m.GroupInvoicePrintComponent),
+      },
+    ],
   },
   // --- Purchase orders to suppliers (feature key: purchase-orders) ---
   {

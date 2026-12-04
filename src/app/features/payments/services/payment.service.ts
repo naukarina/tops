@@ -49,6 +49,11 @@ export class PaymentService extends BaseService<Payment> {
     return this.companyQuery([where('collectedBy', '==', collectedBy), where('remittanceId', '==', null)]);
   }
 
+  /** The parts of payments received on a grouped invoice. */
+  getByGroupInvoice(groupInvoiceId: string): Observable<Payment[]> {
+    return this.companyQuery([where('groupInvoiceId', '==', groupInvoiceId)]);
+  }
+
   getByRemittance(remittanceId: string): Observable<Payment[]> {
     return this.companyQuery([where('remittanceId', '==', remittanceId)]);
   }

@@ -27,6 +27,10 @@
   .search {
     width: 320px;
   }
+
+  .spacer {
+    flex: 1;
+  }
 }
 
 // One tile per list, clickable.
@@ -90,6 +94,10 @@
     margin: 1.5rem 0 0.5rem;
     font-size: 15px;
     font-weight: 500;
+
+    &.first {
+      margin-top: 0;
+    }
   }
 }
 

@@ -43,6 +43,7 @@ const TENANT_COLLECTIONS = [
   'extAtsCatalog',
   'trips',
   'purchase-orders',
+  'group-invoices',
   'vehicles',
   'drivers',
   'guides',
@@ -164,6 +165,20 @@ describe('purchase orders: only drafts can be deleted', () => {
     await assertFails(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-issued')));
     await assertFails(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-other-draft')));
     await assertSucceeds(deleteDoc(doc(as('anna'), 'purchase-orders', 'po-draft')));
+  });
+});
+
+describe('grouped invoices: only drafts can be deleted', () => {
+  it('deletes a draft of its own company, never an issued one', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'group-invoices', 'gi-draft'), { companyId: KREOLA, status: 'DRAFT' });
+      await setDoc(doc(db, 'group-invoices', 'gi-issued'), { companyId: KREOLA, status: 'ISSUED' });
+      await setDoc(doc(db, 'group-invoices', 'gi-other-draft'), { companyId: OTHER, status: 'DRAFT' });
+    });
+    await assertFails(deleteDoc(doc(as('anna'), 'group-invoices', 'gi-issued')));
+    await assertFails(deleteDoc(doc(as('anna'), 'group-invoices', 'gi-other-draft')));
+    await assertSucceeds(deleteDoc(doc(as('anna'), 'group-invoices', 'gi-draft')));
   });
 });
 

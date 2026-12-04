@@ -86,6 +86,9 @@ export class SalesOrderService extends BaseService<SalesOrder> {
    */
   async reopen(order: SalesOrder): Promise<void> {
     if (order.status !== SalesOrderStatus.FINALIZED) throw new Error('Only finalized orders can be reopened');
+    if (order.groupInvoiceId) {
+      throw new Error('The order is on a grouped invoice. Remove it from the draft (or cancel the invoice) first.');
+    }
     await this.commitBatch([
       this.updateOp(order.id, {
         status: SalesOrderStatus.DRAFT,
@@ -101,6 +104,7 @@ export class SalesOrderService extends BaseService<SalesOrder> {
   /** Records (or, with sent = false, clears) that the invoice of a finalized order was sent. */
   async setInvoiceSent(order: SalesOrder, sent: boolean): Promise<void> {
     if (order.status !== SalesOrderStatus.FINALIZED) throw new Error('Only finalized orders are invoiced.');
+    if (order.groupInvoiceId) throw new Error('The order is invoiced on a grouped invoice: mark that one as sent.');
     const profile = this.authService.currentUserProfile!;
     await this.commitBatch([
       this.updateOp(order.id, {

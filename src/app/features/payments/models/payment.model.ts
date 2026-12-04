@@ -39,4 +39,6 @@ export interface Payment extends BaseDocument {
 
   remittanceId: string | null; // set once handed over to the office
   creditNoteId?: string | null; // refunds: the credit note they pay back
+  groupInvoiceId?: string | null; // part of a payment received on a grouped invoice
+  groupInvoiceAmount?: number | null; // that part as received, in the grouped invoice's currency (no rounding drift)
 }

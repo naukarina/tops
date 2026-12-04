@@ -41,6 +41,8 @@ export interface SalesOrder extends BaseDocument {
   // Set when the invoice (the finalized order) was sent to the guest/partner; cleared when reopened.
   invoiceSentAt?: Timestamp | null;
   invoiceSentByName?: string | null;
+  // Set while the order is on a grouped invoice (draft or issued): it is invoiced there, not on its own.
+  groupInvoiceId?: string | null;
   // Order details
   orderNumber: number;
   status: SalesOrderStatus;

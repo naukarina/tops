@@ -1,0 +1,67 @@
+// Shared look of the grouped-invoice pages (same cards as purchase orders).
+@use '../purchase-orders/purchase-order-shared' as po;
+
+@mixin gi-page {
+  @include po.po-page;
+}
+
+@mixin gi-card {
+  @include po.po-card;
+  // Bootstrap's global .card is a flex column.
+  display: block;
+  margin-bottom: 1rem;
+}
+
+@mixin gi-lines {
+  @include po.po-lines-table;
+}
+
+@mixin gi-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 1rem;
+
+  h1 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    font-weight: 500;
+  }
+
+  .sub {
+    margin: 4px 0 0;
+    color: #5f6368;
+    font-size: 13px;
+  }
+}
+
+@mixin gi-chips {
+  .chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    background: #eceff1;
+  }
+
+  .st-draft {
+    background: #fff8e1;
+    color: #8d6e00;
+  }
+
+  .st-issued {
+    background: #e3f2fd;
+    color: #0d47a1;
+  }
+
+  .st-cancelled {
+    background: #ffebee;
+    color: #b71c1c;
+  }
+
+  .st-paid {
+    background: #e8f5e9;
+    color: #1b5e20;
+  }
+}

@@ -1,0 +1,247 @@
+@if (vm$ | async; as vm) {
+@let inv = vm.inv;
+@let editable = isDraft(inv) && (canEdit$ | async);
+<div class="gi-page">
+    <header class="gi-sticky">
+        <div class="gi-title">
+            <a mat-icon-button routerLink="/accounting/group-invoices" aria-label="Back to grouped invoices">
+                <mat-icon>arrow_back</mat-icon>
+            </a>
+            <div>
+                <h1>Grouped invoice {{ inv.invoiceNumber > 0 ? invoiceNo(inv) : '' }}</h1>
+                <div class="chips">
+                    <span class="chip" [class]="'chip st-' + inv.status.toLowerCase()">{{ statusLabels[inv.status] }}</span>
+                    @if (isIssued(inv) && vm.balance <= 0.005) { <span class="chip st-paid">Paid</span> }
+                    @if (inv.sentAt) { <span class="chip">Sent {{ inv.sentAt.toDate() | date: 'dd MMM' }}</span> }
+                    <span class="partner">{{ inv.partnerName }} · {{ periodLabel(inv) }}</span>
+                </div>
+            </div>
+        </div>
+
+        @if (canEdit$ | async) {
+        <div class="gi-actions">
+            @if (isDraft(inv)) {
+            <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="deleteDraft(inv)">
+                <mat-icon>delete</mat-icon> Delete draft
+            </button>
+            }
+            @if (isIssued(inv)) {
+            <button mat-stroked-button color="warn" type="button" [disabled]="busy" (click)="cancel(inv)">
+                <mat-icon>block</mat-icon> Cancel invoice
+            </button>
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="setSent(inv, !inv.sentAt)">
+                <mat-icon>{{ inv.sentAt ? 'undo' : 'send' }}</mat-icon> {{ inv.sentAt ? 'Not sent' : 'Mark sent' }}
+            </button>
+            }
+            <a mat-stroked-button [routerLink]="['/accounting/group-invoices', inv.id, 'print']" target="_blank">
+                <mat-icon>print</mat-icon> Print
+            </a>
+            @if (isDraft(inv)) {
+            <button mat-stroked-button color="primary" type="button" [disabled]="busy" (click)="issue(inv)">
+                <mat-icon>task_alt</mat-icon> Issue
+            </button>
+            <button mat-flat-button color="primary" type="button" [disabled]="busy || !isDirty" (click)="save(inv)">
+                <mat-icon>save</mat-icon> Save
+            </button>
+            }
+        </div>
+        }
+    </header>
+
+    @if (inv.status === 'CANCELLED') {
+    <div class="banner cancelled"><mat-icon>block</mat-icon>
+        Cancelled {{ inv.cancelledAt?.toDate() | date: 'dd MMM yyyy' }}: {{ inv.cancelReason }}. Its orders can be invoiced again.
+    </div>
+    } @else if (isIssued(inv) && inv.invoiceNumber <= 0) {
+    <div class="banner"><mat-icon>hourglass_top</mat-icon> Issued: the invoice number is being assigned…</div>
+    }
+    @if (vm.changedOrders.size && inv.status !== 'CANCELLED') {
+    <div class="banner warn"><mat-icon>warning</mat-icon>
+        @if (isDraft(inv)) {
+        {{ vm.changedOrders.size }} order amount(s) changed since this draft was made (e.g. a credit note).
+        <button mat-button type="button" [disabled]="busy || !editable" (click)="save(inv, true)">Refresh amounts</button>
+        } @else {
+        {{ vm.changedOrders.size }} order amount(s) changed after the invoice was issued (e.g. a credit note). The
+        invoice keeps the issued amounts; send the credit note with it.
+        }
+    </div>
+    }
+
+    <div class="gi-grid">
+        <div class="gi-main">
+            <!-- Details -->
+            <section class="card">
+                <h2>Details</h2>
+                <div class="fields">
+                    <div class="field">
+                        <div class="label">Billed to</div>
+                        <div class="strong">{{ inv.billTo.name }}</div>
+                        @if (inv.billTo.address) { <div class="pre">{{ inv.billTo.address }}</div> }
+                        @if (inv.billTo.vatNumber) { <div class="muted">VAT {{ inv.billTo.vatNumber }}</div> }
+                    </div>
+                    <div class="field">
+                        <div class="label">Grouping</div>
+                        <div>{{ groupingLabels[inv.grouping] }}</div>
+                        <div class="muted">{{ periodLabel(inv) }}</div>
+                    </div>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Currency</mat-label>
+                        <mat-select [(ngModel)]="currencyName" (selectionChange)="markChanged()" [disabled]="!editable">
+                            @for (c of currencies; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Due date</mat-label>
+                        <input matInput [matDatepicker]="duePicker" [(ngModel)]="dueDate" (dateChange)="markChanged()"
+                            [disabled]="!editable" />
+                        <mat-datepicker-toggle matSuffix [for]="duePicker"></mat-datepicker-toggle>
+                        <mat-datepicker #duePicker></mat-datepicker>
+                    </mat-form-field>
+                </div>
+                <p class="hint">
+                    Exchange rates of {{ inv.ratesDate.toDate() | date: 'dd MMM yyyy HH:mm' }}.
+                    @if (editable) {
+                    <button mat-button type="button" [disabled]="busy" (click)="save(inv, true)">
+                        <mat-icon>refresh</mat-icon> Refresh rates and amounts
+                    </button>
+                    } @else if (!isDraft(inv)) { Frozen since the invoice was issued. }
+                </p>
+            </section>
+
+            <!-- Orders -->
+            <section class="card">
+                <div class="card-head">
+                    <h2>Orders ({{ inv.lines.length }})</h2>
+                    <span class="spacer"></span>
+                    <mat-slide-toggle [(ngModel)]="showServices">Show services</mat-slide-toggle>
+                </div>
+                <table class="lines">
+                    <thead>
+                        <tr>
+                            <th>Order</th><th>Guest</th><th>File ref.</th><th>Stay</th>
+                            <th class="num">Order amount</th><th class="num">Rate</th>
+                            <th class="num">{{ inv.currencyName }}</th>
+                            @if (editable) { <th></th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (l of inv.lines; track l.salesOrderId) {
+                        <tr [class.removed]="removed.has(l.salesOrderId)" [class.warn-row]="vm.changedOrders.has(l.salesOrderId)">
+                            <td class="nowrap">
+                                <a [routerLink]="['/sales-orders', 'edit', l.salesOrderId]">{{ l.orderNumber ?? '…' }}</a>
+                                @if (vm.changedOrders.has(l.salesOrderId)) {
+                                <mat-icon class="warn-icon" matTooltip="The order's amount changed since it was put on this invoice">warning</mat-icon>
+                                }
+                            </td>
+                            <td>{{ l.guestName }}</td>
+                            <td>{{ l.fileRef }}</td>
+                            <td class="nowrap">{{ l.arrival?.toDate() | date: 'dd MMM' }} – {{ l.departure?.toDate() | date: 'dd MMM yyyy' }}</td>
+                            <td class="num">{{ l.orderCurrency }} {{ l.orderAmount | number: '1.2-2' }}</td>
+                            <td class="num muted">{{ l.orderCurrency === inv.currencyName ? '' : (l.exchangeRate | number: '1.4-6') }}</td>
+                            <td class="num strong">{{ l.amount | number: '1.2-2' }}</td>
+                            @if (editable) {
+                            <td class="c-remove">
+                                <button mat-icon-button type="button" (click)="toggleRemove(l.salesOrderId)"
+                                    [matTooltip]="removed.has(l.salesOrderId) ? 'Keep on the invoice' : 'Take off the invoice'">
+                                    <mat-icon>{{ removed.has(l.salesOrderId) ? 'undo' : 'remove_circle_outline' }}</mat-icon>
+                                </button>
+                            </td>
+                            }
+                        </tr>
+                        @if (showServices) {
+                        @for (s of l.services; track $index) {
+                        <tr class="service">
+                            <td></td>
+                            <td colspan="2">{{ s.description }}</td>
+                            <td class="nowrap">{{ s.date?.toDate() | date: 'dd MMM yyyy' }}</td>
+                            <td class="num">{{ s.amount | number: '1.2-2' }}</td>
+                            <td></td>
+                            <td class="num">{{ (s.amount * l.exchangeRate) | number: '1.2-2' }}</td>
+                            @if (editable) { <td></td> }
+                        </tr>
+                        }
+                        }
+                        }
+                    </tbody>
+                </table>
+                @if (removed.size) {
+                <p class="hint">{{ removed.size }} order(s) will be taken off when you save; they can then be invoiced again.</p>
+                }
+            </section>
+
+            <!-- Remarks -->
+            <section class="card">
+                <h2>Remarks on the invoice</h2>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="full">
+                    <mat-label>Remarks</mat-label>
+                    <textarea matInput rows="2" [(ngModel)]="remarks" (ngModelChange)="markChanged()" [disabled]="!editable"
+                        placeholder="e.g. bank details, payment terms"></textarea>
+                </mat-form-field>
+            </section>
+        </div>
+
+        <aside class="gi-side">
+            <section class="card summary">
+                <div class="total-label">Total {{ inv.currencyName }}</div>
+                <div class="total">{{ (removed.size ? pendingTotal(inv) : inv.total) | number: '1.2-2' }}</div>
+                <dl>
+                    <dt>VAT {{ inv.vatPercent }} % included</dt><dd>{{ inv.vatAmount | number: '1.2-2' }}</dd>
+                    @if (inv.invoiceDate) { <dt>Invoice date</dt><dd>{{ inv.invoiceDate.toDate() | date: 'dd MMM yyyy' }}</dd> }
+                    @if (inv.dueDate) { <dt>Due</dt><dd>{{ inv.dueDate.toDate() | date: 'dd MMM yyyy' }}</dd> }
+                    @if (isIssued(inv)) {
+                    <dt>Received</dt><dd>{{ vm.paid | number: '1.2-2' }}</dd>
+                    <dt class="strong">Balance</dt><dd class="strong">{{ vm.balance | number: '1.2-2' }}</dd>
+                    }
+                </dl>
+            </section>
+
+            @if (isIssued(inv) && (canEdit$ | async)) {
+            <section class="card">
+                <h2>Payment received</h2>
+                <div class="stack">
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Amount ({{ inv.currencyName }})</mat-label>
+                        <input matInput type="number" min="0" step="0.01" [(ngModel)]="payAmount" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Method</mat-label>
+                        <mat-select [(ngModel)]="payMethod">
+                            @for (m of methods; track m) { <mat-option [value]="m">{{ methodLabels[m] }}</mat-option> }
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Date</mat-label>
+                        <input matInput [matDatepicker]="payPicker" [(ngModel)]="payDate" />
+                        <mat-datepicker-toggle matSuffix [for]="payPicker"></mat-datepicker-toggle>
+                        <mat-datepicker #payPicker></mat-datepicker>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>Bank reference</mat-label>
+                        <input matInput [(ngModel)]="payRef" />
+                    </mat-form-field>
+                    <button mat-flat-button color="primary" type="button" [disabled]="busy" (click)="recordPayment(vm)">
+                        <mat-icon>payments</mat-icon> Record payment
+                    </button>
+                    <p class="hint">Split over the orders, oldest first, and recorded on each order in its own currency.</p>
+                </div>
+            </section>
+            }
+
+            @if (vm.payments.length) {
+            <section class="card">
+                <h2>Recorded on the orders</h2>
+                <table class="lines">
+                    @for (p of vm.payments; track p.id) {
+                    <tr>
+                        <td class="nowrap">{{ p.paidAt.toDate() | date: 'dd MMM' }}</td>
+                        <td><a [routerLink]="['/sales-orders', 'edit', p.salesOrderId]">{{ p.orderNumber }}</a></td>
+                        <td class="num">{{ p.currencyName }} {{ p.amount | number: '1.2-2' }}</td>
+                    </tr>
+                    }
+                </table>
+            </section>
+            }
+        </aside>
+    </div>
+</div>
+}

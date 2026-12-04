@@ -1,0 +1,102 @@
+@use '../group-invoice-shared' as *;
+
+.gi-page {
+  @include gi-page;
+  @include gi-chips;
+}
+
+.gi-header {
+  @include gi-header;
+}
+
+.card {
+  @include gi-card;
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+}
+
+.setup,
+.summary,
+.skipped {
+  display: flex;
+  flex-direction: row; // Bootstrap's global .card is a column
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.partner {
+  width: 340px;
+}
+
+.currency {
+  width: 160px;
+}
+
+.summary .stats {
+  display: flex;
+  gap: 20px;
+  color: #5f6368;
+  font-size: 13px;
+
+  .n {
+    font-size: 18px;
+    font-weight: 600;
+    color: #1f2937;
+  }
+}
+
+.skipped {
+  gap: 8px;
+  font-size: 13px;
+  color: #5f6368;
+}
+
+.warn {
+  color: #b26a00;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.group.off {
+  opacity: 0.55;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+
+  .group-name,
+  .group-total {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.lines {
+  @include gi-lines;
+}
+
+.muted {
+  color: #5f6368;
+  font-size: 13px;
+}
+
+.empty {
+  color: #5f6368;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #b71c1c;
+}

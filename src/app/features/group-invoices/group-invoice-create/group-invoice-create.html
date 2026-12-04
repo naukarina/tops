@@ -1,0 +1,136 @@
+<div class="gi-page">
+    <header class="gi-header">
+        <a mat-icon-button routerLink="/accounting/group-invoices" aria-label="Back to grouped invoices">
+            <mat-icon>arrow_back</mat-icon>
+        </a>
+        <div>
+            <h1>New grouped invoices</h1>
+            <p class="sub">One invoice for several finalized orders of a partner, per month or per file, in the
+                partner's currency. Orders already invoiced (grouped, or their own invoice sent) are left out.</p>
+        </div>
+    </header>
+
+    @if (partners$ | async; as options) {
+    <section class="card setup">
+        <div class="partner">
+            <app-searchable-select label="Partner" [options]="partners$" [searchable]="true" optionValue="id"
+                optionText="name" subscriptSizing="dynamic" [ngModel]="partnerId"
+                (ngModelChange)="selectPartner($event, options)">
+            </app-searchable-select>
+        </div>
+
+        <mat-button-toggle-group [value]="grouping" (change)="setGrouping($event.value)" aria-label="Grouping">
+            @for (g of groupings; track g) {
+            <mat-button-toggle [value]="g">{{ groupingLabels[g] }}</mat-button-toggle>
+            }
+        </mat-button-toggle-group>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="currency">
+            <mat-label>Invoice currency</mat-label>
+            <mat-select [(ngModel)]="currencyName">
+                @for (c of currencies; track c) { <mat-option [value]="c">{{ c }}</mat-option> }
+            </mat-select>
+        </mat-form-field>
+    </section>
+
+    @if (options.length === 0) {
+    <p class="empty">No finalized orders are waiting for a grouped invoice.</p>
+    }
+    }
+
+    @if (ratesError) { <p class="error"><mat-icon>error</mat-icon> {{ ratesError }}</p> }
+
+    @if (partner) {
+    @if (grouping === 'MANUAL') {
+    <!-- Pick the orders by hand -->
+    <section class="card">
+        <h2>Orders of {{ partner.name }}</h2>
+        <table class="lines">
+            <thead>
+                <tr>
+                    <th></th><th>Order</th><th>Guest</th><th>File ref.</th><th>Stay</th>
+                    <th class="num">Order amount</th><th class="num">{{ currencyName }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (o of candidates; track o.id) {
+                <tr>
+                    <td><mat-checkbox [checked]="selectedOrders.has(o.id)" (change)="toggleOrder(o.id, $event.checked)"></mat-checkbox></td>
+                    <td>{{ o.orderNumber }}</td>
+                    <td>{{ o.guestName }}</td>
+                    <td>{{ o.fileRef }}</td>
+                    <td class="nowrap">{{ o.guestArrivalDate?.toDate() | date: 'dd MMM' }} – {{ o.guestDepartureDate?.toDate() | date: 'dd MMM yyyy' }}</td>
+                    <td class="num">{{ o.currencyName }} {{ (o.totalPrice - (o.creditedTotal ?? 0)) | number: '1.2-2' }}</td>
+                    <td class="num">{{ converted(o) | number: '1.2-2' }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+    }
+
+    <section class="card summary">
+        <div class="stats">
+            <div><span class="n">{{ candidates.length }}</span> orders to invoice</div>
+            <div><span class="n">{{ result.groups.length }}</span> invoice{{ result.groups.length === 1 ? '' : 's' }}</div>
+            @if (result.skipped.length) { <div><span class="n">{{ result.skipped.length }}</span> left out</div> }
+        </div>
+        <span class="spacer"></span>
+        <button mat-flat-button color="primary" type="button" [disabled]="busy || chosenGroups.length === 0"
+            (click)="create()">
+            <mat-icon>note_add</mat-icon>
+            Create {{ chosenGroups.length }} draft{{ chosenGroups.length === 1 ? '' : 's' }}
+            @if (chosenTotal !== null) { · {{ currencyName }} {{ chosenTotal | number: '1.2-2' }} }
+        </button>
+    </section>
+
+    @if (result.skipped.length) {
+    <section class="card skipped">
+        <mat-icon class="warn">warning</mat-icon>
+        <span>Left out:
+            @for (s of result.skipped; track s.order.id; let last = $last) {
+            order {{ s.order.orderNumber }} ({{ s.reason | lowercase }}){{ last ? '.' : ', ' }}
+            }
+            Use "Selected orders" to invoice them.</span>
+    </section>
+    }
+
+    @if (grouping !== 'MANUAL') {
+    @for (g of result.groups; track g.key) {
+    <section class="card group" [class.off]="!selectedGroups.has(g.key)">
+        <div class="group-head">
+            <mat-checkbox [checked]="selectedGroups.has(g.key)" (change)="toggleGroup(g.key, $event.checked)">
+                <span class="group-name">{{ g.label }}</span>
+            </mat-checkbox>
+            <span class="muted">{{ g.orders.length }} order{{ g.orders.length === 1 ? '' : 's' }}</span>
+            @if (hasOtherCurrency(g)) { <span class="chip">converted</span> }
+            <span class="spacer"></span>
+            <span class="group-total">{{ currencyName }} {{ groupTotal(g) | number: '1.2-2' }}</span>
+        </div>
+        <table class="lines">
+            <thead>
+                <tr>
+                    <th>Order</th><th>Guest</th><th>File ref.</th><th>Stay</th>
+                    <th class="num">Order amount</th><th class="num">{{ currencyName }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (o of g.orders; track o.id) {
+                <tr>
+                    <td><a [routerLink]="['/sales-orders', 'edit', o.id]">{{ o.orderNumber }}</a></td>
+                    <td>{{ o.guestName }}</td>
+                    <td>{{ o.fileRef }}</td>
+                    <td class="nowrap">{{ o.guestArrivalDate?.toDate() | date: 'dd MMM' }} – {{ o.guestDepartureDate?.toDate() | date: 'dd MMM yyyy' }}</td>
+                    <td class="num">{{ o.currencyName }} {{ (o.totalPrice - (o.creditedTotal ?? 0)) | number: '1.2-2' }}</td>
+                    <td class="num">{{ converted(o) | number: '1.2-2' }}</td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+    } @empty {
+    <p class="empty">No orders of {{ partner.name }} to invoice this way.</p>
+    }
+    }
+    }
+</div>

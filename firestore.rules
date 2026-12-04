@@ -176,6 +176,14 @@ service cloud.firestore {
       allow delete: if false; // issued credit notes are kept
     }
 
+    // Grouped invoices to partners; once issued they are kept (cancel instead of delete).
+    match /group-invoices/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc() && resource.data.status == 'DRAFT';
+    }
+
     // Purchase orders to suppliers; once issued they are kept (cancel instead of delete).
     match /purchase-orders/{id} {
       allow read: if canReadTenantDoc();

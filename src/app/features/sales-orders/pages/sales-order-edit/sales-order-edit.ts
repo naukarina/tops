@@ -545,7 +545,9 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     }
     if (o.status === SalesOrderStatus.FINALIZED) {
       const by = o.finalizedByName ? ` by ${o.finalizedByName}` : '';
-      const sent = o.invoiceSentAt
+      const sent = o.groupInvoiceId
+        ? ' Invoiced on a grouped invoice (Accounting › Grouped invoices).'
+        : o.invoiceSentAt
         ? ` Invoice sent on ${o.invoiceSentAt.toDate().toLocaleDateString()}${o.invoiceSentByName ? ` by ${o.invoiceSentByName}` : ''}.`
         : ' Invoice not sent yet.';
       return `Finalized${by}: ready for invoicing.${sent} Reopen it to make changes.`;

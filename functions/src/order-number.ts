@@ -34,6 +34,12 @@ export const PURCHASE_ORDER_SEQUENCE: Sequence = {
   field: 'poNumber',
 };
 
+export const GROUP_INVOICE_SEQUENCE: Sequence = {
+  counter: 'groupInvoices',
+  collection: 'group-invoices',
+  field: 'invoiceNumber',
+};
+
 export function counterRef(db: Firestore, companyId: string, seq: Sequence = SALES_ORDER_SEQUENCE): DocumentReference {
   return db.doc(`companies/${companyId}/counters/${seq.counter}`);
 }

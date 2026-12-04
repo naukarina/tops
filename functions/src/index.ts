@@ -1,11 +1,12 @@
 import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 // --- ADDED ---
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import axios from 'axios';
 import { defineSecret } from 'firebase-functions/params';
 import {
   CREDIT_NOTE_SEQUENCE,
+  GROUP_INVOICE_SEQUENCE,
   PURCHASE_ORDER_SEQUENCE,
   assignOrderNumber,
   assignSequenceNumber,
@@ -191,6 +192,22 @@ export const generatePurchaseOrderNumber = onDocumentCreated('purchase-orders/{p
     await assignSequenceNumber(admin.firestore(), snapshot.ref, PURCHASE_ORDER_SEQUENCE);
   } catch (error) {
     console.error('Error generating purchase order number:', error);
+    throw error;
+  }
+});
+
+// Grouped-invoice numbers: given when the invoice is issued (drafts have none),
+// so the issued invoices are numbered without gaps.
+export const generateGroupInvoiceNumber = onDocumentUpdated('group-invoices/{groupInvoiceId}', async (event) => {
+  const after = event.data?.after;
+  if (!after) return;
+  if (after.get('status') !== 'ISSUED') return;
+  const n = after.get('invoiceNumber');
+  if (typeof n === 'number' && n > 0) return;
+  try {
+    await assignSequenceNumber(admin.firestore(), after.ref, GROUP_INVOICE_SEQUENCE);
+  } catch (error) {
+    console.error('Error generating grouped invoice number:', error);
     throw error;
   }
 });

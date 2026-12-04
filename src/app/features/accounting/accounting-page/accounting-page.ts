@@ -17,6 +17,8 @@ import { PermissionService } from '../../../core/auth/permission.service';
 import { CompanySettingsService } from '../../../core/services/company-settings.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { CreditNoteService } from '../../credit-notes/services/credit-note.service';
+import { GroupInvoice, groupInvoiceNo } from '../../group-invoices/models/group-invoice.model';
+import { GroupInvoiceService } from '../../group-invoices/services/group-invoice.service';
 import { PAYMENT_METHOD_LABELS } from '../../payments/models/payment.model';
 import { PaymentService } from '../../payments/services/payment.service';
 import { PAYMENT_STATE_LABELS } from '../../payments/utils/payment-check.util';
@@ -65,6 +67,7 @@ export class AccountingPageComponent {
   readonly methodLabels = PAYMENT_METHOD_LABELS;
   readonly stateLabels = PAYMENT_STATE_LABELS;
   readonly poStatusLabels = PURCHASE_ORDER_STATUS_LABELS;
+  readonly groupInvoiceNo = groupInvoiceNo;
 
   canEdit$ = inject(PermissionService).hasAccess(ACCOUNTING_FEATURE, 'user');
 
@@ -81,8 +84,9 @@ export class AccountingPageComponent {
     inject(PurchaseOrderService).getAll(),
     inject(RemittanceService).getAll(),
     inject(SalesRepDirectoryService).salesReps$,
+    inject(GroupInvoiceService).getAll(),
   ]).pipe(
-    switchMap(async ([orders, payments, creditNotes, purchaseOrders, remittances, reps]) => {
+    switchMap(async ([orders, payments, creditNotes, purchaseOrders, remittances, reps, groupInvoices]) => {
       const rates = new Map<string, number>();
       await Promise.all(
         [...new Set(orders.map((o) => o.currencyName))].map(async (c) =>
@@ -95,6 +99,7 @@ export class AccountingPageComponent {
         creditNotes,
         purchaseOrders,
         remittances,
+        groupInvoices,
         salesRepIds: new Set(reps.map((r) => r.id)),
         orderRates: rates,
         today: new Date(),
@@ -120,6 +125,22 @@ export class AccountingPageComponent {
 
   toInvoice(vm: AccountingLists): OrderRow[] {
     return vm.toInvoice.filter((r) => this.orderMatches(r.order));
+  }
+
+  groupInvoicesToSend(vm: AccountingLists): GroupInvoice[] {
+    return vm.groupInvoicesToSend.filter((g) =>
+      this.matches(g.invoiceNumber, g.partnerName, g.fileRef, ...g.lines.map((l) => l.guestName)),
+    );
+  }
+
+  /** Orders and grouped invoices still to send. */
+  invoicesToSendCount(vm: AccountingLists): number {
+    return this.toInvoice(vm).length + this.groupInvoicesToSend(vm).length;
+  }
+
+  groupPeriod(g: GroupInvoice): string {
+    if (g.fileRef) return `File ${g.fileRef}`;
+    return g.periodFrom?.toDate().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) ?? 'Selected orders';
   }
 
   openBalances(vm: AccountingLists): OrderRow[] {

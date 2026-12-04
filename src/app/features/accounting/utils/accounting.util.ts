@@ -1,4 +1,5 @@
 import { CreditNote } from '../../credit-notes/models/credit-note.model';
+import { GroupInvoice, GroupInvoiceStatus } from '../../group-invoices/models/group-invoice.model';
 import { Payment, PaymentMethod } from '../../payments/models/payment.model';
 import { PaymentState, PaymentSummary, summarizePayments } from '../../payments/utils/payment-check.util';
 import { PurchaseOrder, PurchaseOrderStatus } from '../../purchase-orders/models/purchase-order.model';
@@ -61,6 +62,7 @@ export interface AccountingInput {
   creditNotes: CreditNote[];
   purchaseOrders: PurchaseOrder[];
   remittances: Remittance[];
+  groupInvoices?: GroupInvoice[];
   salesRepIds: Set<string>; // only their collected money is remitted
   orderRates: Map<string, number>; // base units per 1 unit of an order currency
   today: Date;
@@ -69,6 +71,7 @@ export interface AccountingInput {
 export interface AccountingLists {
   toFinalize: OrderRow[];
   toInvoice: OrderRow[];
+  groupInvoicesToSend: GroupInvoice[];
   openBalances: OrderRow[];
   purchaseOrders: PurchaseOrderRow[];
   creditNotes: CreditNoteRow[];
@@ -115,8 +118,9 @@ export function buildAccountingLists(input: AccountingInput): AccountingLists {
 
   const finalized = input.orders.filter((o) => o.status === SalesOrderStatus.FINALIZED);
 
+  // Orders on a grouped invoice are invoiced there, not on their own.
   const toInvoice = finalized
-    .filter((o) => !o.invoiceSentAt)
+    .filter((o) => !o.invoiceSentAt && !o.groupInvoiceId)
     .map((o) => ({ ...rowOf(o), daysSince: daysBetween(o.finalizedAt?.toDate(), today) }))
     .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0));
 
@@ -191,5 +195,21 @@ export function buildAccountingLists(input: AccountingInput): AccountingLists {
     .sort((a, b) => (b.remittedAt?.toMillis() ?? 0) - (a.remittedAt?.toMillis() ?? 0))
     .slice(0, 20);
 
-  return { toFinalize, toInvoice, openBalances, purchaseOrders, creditNotes, collectors, recentRemittances };
+  // Grouped invoices still to issue (drafts) or to send (issued, not sent), oldest first.
+  const groupInvoicesToSend = (input.groupInvoices ?? [])
+    .filter(
+      (g) => g.status === GroupInvoiceStatus.DRAFT || (g.status === GroupInvoiceStatus.ISSUED && !g.sentAt),
+    )
+    .sort((a, b) => (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0));
+
+  return {
+    toFinalize,
+    toInvoice,
+    groupInvoicesToSend,
+    openBalances,
+    purchaseOrders,
+    creditNotes,
+    collectors,
+    recentRemittances,
+  };
 }

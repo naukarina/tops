@@ -5,6 +5,10 @@
             <p class="sub">Daily finance work: orders to finalize and invoice, open balances, supplier payments, credit
                 notes and money held by sales reps.</p>
         </div>
+        <span class="spacer"></span>
+        <a mat-stroked-button routerLink="/accounting/group-invoices">
+            <mat-icon>library_books</mat-icon> Grouped invoices
+        </a>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
             <mat-label>Search</mat-label>
             <mat-icon matIconPrefix>search</mat-icon>
@@ -24,8 +28,8 @@
             <span class="n">{{ toFinalize(vm).length }}</span>
             <span class="label">To finalize</span>
         </button>
-        <button type="button" class="tile" [class.active]="tab === 1" [class.todo]="toInvoice(vm).length" (click)="tab = 1">
-            <span class="n">{{ toInvoice(vm).length }}</span>
+        <button type="button" class="tile" [class.active]="tab === 1" [class.todo]="invoicesToSendCount(vm)" (click)="tab = 1">
+            <span class="n">{{ invoicesToSendCount(vm) }}</span>
             <span class="label">Invoices to send</span>
         </button>
         <button type="button" class="tile" [class.active]="tab === 2" [class.todo]="openBalances(vm).length" (click)="tab = 2">
@@ -114,7 +118,41 @@
         <!-- 2. Finalized orders whose invoice was not sent -->
         <mat-tab label="Invoices to send">
             <section class="card">
-                <p class="hint">Finalized orders. Print the invoice, send it, then mark it as sent.</p>
+                @let groupRows = groupInvoicesToSend(vm);
+                @if (groupRows.length) {
+                <h3 class="first">Grouped invoices</h3>
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Partner</th>
+                            <th>Month / file</th>
+                            <th class="num">Orders</th>
+                            <th class="num">Amount</th>
+                            <th>To do</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (g of groupRows; track g.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/accounting/group-invoices', g.id]">{{ groupInvoiceNo(g) }}</a></td>
+                            <td>{{ g.partnerName }}</td>
+                            <td>{{ groupPeriod(g) }}</td>
+                            <td class="num">{{ g.lines.length }}</td>
+                            <td class="num">{{ g.currencyName }} {{ g.total | number: '1.2-2' }}</td>
+                            <td>{{ g.status === 'DRAFT' ? 'Check and issue' : 'Send' }}</td>
+                            <td class="actions">
+                                <a mat-stroked-button [routerLink]="['/accounting/group-invoices', g.id]">Open</a>
+                            </td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+                <h3>Single orders</h3>
+                }
+                <p class="hint">Finalized orders. Print the invoice, send it, then mark it as sent; or put a partner's
+                    orders on one <a routerLink="/accounting/group-invoices/new">grouped invoice</a>.</p>
                 @let invoiceRows = toInvoice(vm);
                 <table class="grid">
                     <thead>
@@ -145,6 +183,9 @@
                                 <a mat-icon-button [routerLink]="['/sales-orders', r.order.id, 'invoice']" target="_blank"
                                     matTooltip="Print the invoice"><mat-icon>print</mat-icon></a>
                                 @if (canEdit$ | async) {
+                                <a mat-icon-button routerLink="/accounting/group-invoices/new"
+                                    [queryParams]="{ partner: r.order.partnerId }"
+                                    matTooltip="Group with other orders of {{ r.order.partnerName }}"><mat-icon>library_add</mat-icon></a>
                                 <button mat-stroked-button color="primary" type="button" [disabled]="busy"
                                     (click)="markInvoiceSent(r.order)"><mat-icon>send</mat-icon> Mark sent</button>
                                 }
@@ -201,6 +242,8 @@
                             <td class="nowrap">
                                 @if (r.order.invoiceSentAt) {
                                 {{ r.order.invoiceSentAt.toDate() | date: 'dd MMM yyyy' }}
+                                } @else if (r.order.groupInvoiceId) {
+                                <a class="muted" [routerLink]="['/accounting/group-invoices', r.order.groupInvoiceId]">Grouped invoice</a>
                                 } @else { <span class="muted" matTooltip="Finalized, invoice not marked as sent">Not sent</span> }
                                 <span class="muted" [class.late]="(r.daysSince ?? 0) > 30">{{ ago(r.daysSince) }}</span>
                             </td>

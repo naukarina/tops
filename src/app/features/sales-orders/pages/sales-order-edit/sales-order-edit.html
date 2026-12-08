@@ -42,7 +42,7 @@
             </button>
             }
             @if (!isLocked) {
-            <button mat-flat-button color="primary" type="button" [disabled]="!salesOrderForm.valid || busy"
+            <button mat-flat-button color="primary" type="button" [disabled]="!salesOrderForm.valid || busy || loading"
                 (click)="onSubmit()">
                 <mat-icon>save</mat-icon> Save
             </button>
@@ -57,7 +57,15 @@
     </div>
     }
 
-    <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()" class="so-grid">
+    @if (loading) {
+    <div class="loading-note">
+        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+        <span>Loading the order and its reservations…</span>
+    </div>
+    }
+
+    <form [formGroup]="salesOrderForm" (ngSubmit)="onSubmit()" class="so-grid" [class.is-loading]="loading"
+        [attr.inert]="loading ? '' : null">
         <div class="so-main">
             <!-- Order -->
             <section class="card">
@@ -109,9 +117,7 @@
                 @if (soFormControls.guestMode.value === 'existing') {
                 <div class="fields">
                     <div class="wide">
-                        <app-searchable-select label="Select guest" formControlName="guestId" [options]="guests$"
-                            subscriptSizing="dynamic"
-                            [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
+                        <app-guest-picker label="Select guest" formControlName="guestId"></app-guest-picker>
                     </div>
                 </div>
                 }

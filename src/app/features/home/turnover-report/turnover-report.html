@@ -1,0 +1,147 @@
+<div class="report-head">
+    <h2 class="report-title">Turnover {{ year }}</h2>
+    <div class="year-nav">
+        <button mat-icon-button (click)="changeYear(-1)" [disabled]="loading" aria-label="Previous year">
+            <mat-icon>chevron_left</mat-icon>
+        </button>
+        <span class="year-label">{{ year }}</span>
+        <button mat-icon-button (click)="changeYear(1)" [disabled]="loading" aria-label="Next year">
+            <mat-icon>chevron_right</mat-icon>
+        </button>
+    </div>
+    <span class="report-note">By service date, in {{ currency }}, cancelled services excluded</span>
+</div>
+
+@if (error) {
+<mat-card class="mb-4"><mat-card-content><p class="report-empty">{{ error }}</p></mat-card-content></mat-card>
+} @else if (loading) {
+<p class="report-empty">Loading the {{ year }} turnover…</p>
+} @else if (kpi.services === 0) {
+<mat-card class="mb-4"><mat-card-content><p class="report-empty">No services in {{ year }}.</p></mat-card-content></mat-card>
+}
+
+<div [hidden]="loading || !!error || kpi.services === 0">
+    <!-- KPI tiles -->
+    <div class="row">
+        <div class="col-lg-3 col-md-6 mb-4">
+            <mat-card class="stat-tile"><mat-card-content>
+                <p class="stat-label">Turnover</p>
+                <p class="stat-value">{{ currency }} {{ kpi.turnover | number:'1.0-0' }}</p>
+                <p class="stat-sub">{{ year }}, all tour operators</p>
+            </mat-card-content></mat-card>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-4">
+            <mat-card class="stat-tile"><mat-card-content>
+                <p class="stat-label">Services</p>
+                <p class="stat-value">{{ kpi.services | number:'1.0-0' }}</p>
+                <p class="stat-sub">transfers, excursions, stays</p>
+            </mat-card-content></mat-card>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-4">
+            <mat-card class="stat-tile"><mat-card-content>
+                <p class="stat-label">Files</p>
+                <p class="stat-value">{{ kpi.files | number:'1.0-0' }}</p>
+                <p class="stat-sub">sales orders with a service in {{ year }}</p>
+            </mat-card-content></mat-card>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-4">
+            <mat-card class="stat-tile"><mat-card-content>
+                <p class="stat-label">Tour operators</p>
+                <p class="stat-value">{{ kpi.tourOperators | number:'1.0-0' }}</p>
+                <p class="stat-sub">in {{ countries.length | number:'1.0-0' }} countries</p>
+            </mat-card-content></mat-card>
+        </div>
+    </div>
+
+    <!-- Month chart + breakdowns -->
+    <div class="row">
+        <div class="col-lg-8 mb-4">
+            <mat-card class="h-100">
+                <mat-card-header><mat-card-title>Turnover per month</mat-card-title></mat-card-header>
+                <mat-card-content>
+                    <div class="chart-wrap"><canvas #monthChart></canvas></div>
+                </mat-card-content>
+            </mat-card>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <mat-card class="h-100">
+                <mat-card-header><mat-card-title>By service type</mat-card-title></mat-card-header>
+                <mat-card-content>
+                    <div class="share-list">
+                        @for (row of byType; track row.label) {
+                        <div class="share-row">
+                            <span class="share-name">{{ row.label }}</span>
+                            <span class="share-value">{{ row.value | number:'1.0-0' }}</span>
+                        </div>
+                        <div class="share-track"><div class="share-bar" [style.width.%]="row.share * 100"></div></div>
+                        <span class="share-sub">{{ row.count | number:'1.0-0' }} services · {{ row.value / kpi.turnover | percent:'1.0-1' }}</span>
+                        }
+                    </div>
+                    <h3 class="share-heading">By channel</h3>
+                    <div class="share-list">
+                        @for (row of byChannel; track row.label) {
+                        <div class="share-row">
+                            <span class="share-name">{{ row.label }}</span>
+                            <span class="share-value">{{ row.value | number:'1.0-0' }}</span>
+                        </div>
+                        <div class="share-track"><div class="share-bar" [style.width.%]="row.share * 100"></div></div>
+                        <span class="share-sub">{{ row.count | number:'1.0-0' }} services · {{ row.value / kpi.turnover | percent:'1.0-1' }}</span>
+                        }
+                    </div>
+                </mat-card-content>
+            </mat-card>
+        </div>
+    </div>
+
+    <!-- Country › tour operator × month -->
+    <mat-card class="mb-4">
+        <mat-card-header>
+            <mat-card-title>Turnover per country and tour operator</mat-card-title>
+            <span class="spacer"></span>
+            <button mat-button (click)="expandAll(expanded.size === 0)">
+                {{ expanded.size === 0 ? 'Expand all' : 'Collapse all' }}
+            </button>
+        </mat-card-header>
+        <mat-card-content>
+            <div class="pivot-scroll">
+                <table class="pivot">
+                    <thead>
+                        <tr>
+                            <th class="name-col">Country / tour operator</th>
+                            @for (m of months; track m) { <th>{{ m }}</th> }
+                            <th class="total-col">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (c of countries; track c.key) {
+                        <tr class="country-row" (click)="toggle(c.key)">
+                            <td class="name-col">
+                                <mat-icon class="caret">{{ expanded.has(c.key) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                                {{ c.name }} <span class="to-count">({{ c.tourOperators.length }})</span>
+                            </td>
+                            @for (v of c.months; track $index) { <td>{{ v ? (v | number:'1.0-0') : '' }}</td> }
+                            <td class="total-col">{{ c.total | number:'1.0-0' }}</td>
+                        </tr>
+                        @if (expanded.has(c.key)) {
+                        @for (t of c.tourOperators; track t.key) {
+                        <tr class="to-row">
+                            <td class="name-col">{{ t.name }}</td>
+                            @for (v of t.months; track $index) { <td>{{ v ? (v | number:'1.0-0') : '' }}</td> }
+                            <td class="total-col">{{ t.total | number:'1.0-0' }}</td>
+                        </tr>
+                        }
+                        }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td class="name-col">Grand total</td>
+                            @for (v of monthTotals; track $index) { <td>{{ v | number:'1.0-0' }}</td> }
+                            <td class="total-col">{{ kpi.turnover | number:'1.0-0' }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </mat-card-content>
+    </mat-card>
+</div>

@@ -229,6 +229,14 @@ service cloud.firestore {
       allow delete: if canDeleteTenantDoc();
     }
 
+    // Staff of the company (staff transfers refer to them). Not all have a TOPS account.
+    match /employees/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
     match /guides/{id} {
       allow read: if canReadTenantDoc();
       allow create: if canCreateTenantDoc();

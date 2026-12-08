@@ -1,5 +1,9 @@
 <div class="container-fluid dashboard-container">
 
+    <app-turnover-report></app-turnover-report>
+
+    <h2 class="section-title">Accommodation bookings</h2>
+
     @if (loading) {
     <div class="dash-empty">Loading dashboard…</div>
     } @else if (stats.total === 0) {

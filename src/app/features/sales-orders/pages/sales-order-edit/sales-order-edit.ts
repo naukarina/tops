@@ -1,5 +1,5 @@
 // src/app/features/sales-orders/sales-order-edit/sales-order-edit.ts
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import {
   FormBuilder,
   FormControl,
@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Observable, Subject, firstValueFrom, map, startWith } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, combineLatest, firstValueFrom, map, shareReplay, startWith } from 'rxjs';
 import { first, takeUntil } from 'rxjs/operators';
 import { Guest } from '../../../guests/models/guest.model';
 import { Partner, PartnerType } from '../../../partners/models/partner.model';
@@ -25,6 +25,7 @@ import { SalesOrderPaymentsComponent } from '../../../payments/sales-order-payme
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HasAccessDirective } from '../../../../shared/directives/has-access.directive';
 import { Timestamp } from '@angular/fire/firestore';
+import { HasUnsavedChanges } from '../../../../core/guards/unsaved-changes.guard';
 
 // Material Imports
 import { MatButtonModule } from '@angular/material/button';
@@ -36,6 +37,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 // Shared Components
 import { CommonModule } from '@angular/common';
@@ -49,6 +51,7 @@ import {
   prepareGuestPayload,
 } from '../../../guests/guest-form.utils';
 import { GuestFormComponent } from '../../../guests/guest-form/guest-form';
+import { GuestPickerComponent } from '../../../guests/guest-picker/guest-picker';
 import { GuestService } from '@features/guests/services/guest.service';
 
 // --- Reservations ---
@@ -112,16 +115,18 @@ export interface SalesOrderForm {
     MatRadioModule,
     MatDividerModule,
     MatDialogModule,
-    GuestFormComponent, // <-- ADD NEW COMPONENT
+    GuestFormComponent,
+    GuestPickerComponent,
     ReservationTableComponent,
     MatTooltipModule,
     HasAccessDirective,
     SalesOrderPaymentsComponent,
+    MatProgressBarModule,
   ],
   templateUrl: './sales-order-edit.html',
   styleUrl: './sales-order-edit.scss',
 })
-export class SalesOrderEditComponent implements OnInit, OnDestroy {
+export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private fb = inject(FormBuilder);
   private salesOrderService = inject(SalesOrderService);
   private partnerService = inject(PartnerService);
@@ -140,7 +145,6 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
 
   // Data Observables
   partners$: Observable<Partner[]>;
-  guests$: Observable<Guest[]>;
   tourOperators$: Observable<Partner[]>;
   hotels$: Observable<Partner[]>; // <-- ADDED
 
@@ -154,6 +158,8 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   order: SalesOrder | null = null; // as last loaded (edit mode)
   private hasLocalReservationChanges = false;
   busy = false;
+  /** Edit mode: the order and its reservations are still loading (the form is inert meanwhile, so nothing typed gets overwritten). */
+  loading = false;
 
   // --- Reservations ---
   reservations: Reservation[] = [];
@@ -176,7 +182,14 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   private _onDestroy = new Subject<void>();
 
   // --- Category and sales rep ---
-  category: SalesOrderCategory = SalesOrderCategory.RESERVATIONS;
+  // A subject, so the "Paid by" list updates once a loaded order turns out to be a sales-rep booking.
+  private category$ = new BehaviorSubject<SalesOrderCategory>(SalesOrderCategory.RESERVATIONS);
+  get category(): SalesOrderCategory {
+    return this.category$.value;
+  }
+  set category(c: SalesOrderCategory) {
+    this.category$.next(c);
+  }
   readonly SalesOrderCategory = SalesOrderCategory;
   salesReps$ = inject(SalesRepDirectoryService).salesReps$;
   salesRepUserId: string | null = null;
@@ -186,15 +199,16 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   }
 
   constructor() {
-    const allPartners$ = this.partnerService.getAll();
+    // One partners listener for the page, shared by every list below (and the guest form).
+    const allPartners$ = this.partnerService.getAll().pipe(shareReplay({ bufferSize: 1, refCount: true }));
     // Sales-rep bookings are often paid by the guest: offer the sales-rep partners too.
-    this.partners$ = allPartners$.pipe(
-      map((partners) =>
+    this.partners$ = combineLatest([allPartners$, this.category$]).pipe(
+      map(([partners, category]) =>
         partners
           .filter(
             (p) =>
               p.type === PartnerType.TOUR_OPERATOR ||
-              (this.isSalesRepOrder && p.type === PartnerType.SALES_REP),
+              (category === SalesOrderCategory.SALESREP && p.type === PartnerType.SALES_REP),
           )
           .sort((a, b) => a.name.localeCompare(b.name)),
       ),
@@ -206,10 +220,6 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
           .sort((a, b) => a.name.localeCompare(b.name)),
       ),
     );
-    this.guests$ = this.guestService
-      .getAll()
-      .pipe(map((guests) => guests.sort((a, b) => a.name.localeCompare(b.name))));
-
     // --- ADDED: hotels$ observable ---
     this.hotels$ = allPartners$.pipe(
       map((partners) =>
@@ -302,11 +312,11 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this._onDestroy))
       .subscribe(async (guestId) => {
         if (this.soFormControls.guestMode.value === 'existing' && guestId) {
-          const [guests, hotels] = await Promise.all([
-            firstValueFrom(this.guests$),
+          // Only the picked guest is read (the picker searches; nothing loads every guest).
+          const [selectedGuest, hotels] = await Promise.all([
+            firstValueFrom(this.guestService.get(guestId)).catch(() => null),
             firstValueFrom(this.hotels$),
           ]);
-          const selectedGuest = guests.find((g) => g.id === guestId);
 
           if (selectedGuest) {
             // Patch the main SO form's denormalized fields
@@ -378,6 +388,15 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   }
 
   private async loadSalesOrderData(id: string): Promise<void> {
+    this.loading = true;
+    try {
+      await this.fillFromSalesOrder(id);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  private async fillFromSalesOrder(id: string): Promise<void> {
     const [soData, hotels] = await Promise.all([
       firstValueFrom(this.salesOrderService.get(id)),
       firstValueFrom(this.hotels$),
@@ -458,6 +477,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   }
 
   async openReservationDialog(type: ReservationType, existing?: Reservation): Promise<void> {
+    if (this.loading) return;
     const ctx = this.getGuestContext();
     const hotels = (await firstValueFrom(this.hotels$)) ?? [];
     const defaultDate =
@@ -534,7 +554,17 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
   }
 
   get hasUnsavedChanges(): boolean {
-    return this.salesOrderForm.dirty || this.hasLocalReservationChanges;
+    if (this.leaving) return false;
+    return !!this.salesOrderForm?.dirty || this.hasLocalReservationChanges;
+  }
+
+  /** Set once the changes are saved (or knowingly dropped), so leaving the page doesn't ask. */
+  private leaving = false;
+
+  /** Reload or closing the tab with unsaved changes: the browser asks (in-app links: unsavedChangesGuard). */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges) event.preventDefault();
   }
 
   get statusLabel(): string | null {
@@ -603,6 +633,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
     this.busy = true;
     try {
       await work();
+      this.leaving = true; // the reload below must not ask about changes
       const id = this.order!.id;
       await this.router.navigateByUrl('/sales-orders', { skipLocationChange: true });
       await this.router.navigate(['/sales-orders', 'edit', id]);
@@ -744,6 +775,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy {
       // --- Step 5: Write everything at once ---
       await this.salesOrderService.commitBatch(ops);
       this.cancelledReservationIds.clear();
+      this.leaving = true; // saved: navigating away is fine
 
       const saved = this.isEditMode
         ? 'Sales Order updated successfully!'

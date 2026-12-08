@@ -3,6 +3,7 @@ import { authGuard, b2bGuard } from './core/auth/auth-guard';
 import { featureGuard } from '@core/auth/feature.guard';
 import { extensionRoutes } from './core/extension-points/extension.guard';
 import { ALL_EXTENSIONS } from './extensions';
+import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -214,6 +215,7 @@ export const routes: Routes = [
             (m) => m.SalesOrderEditComponent,
           ),
         data: { breadcrumb: 'Create' },
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         path: 'edit/:id',
@@ -222,6 +224,7 @@ export const routes: Routes = [
             (m) => m.SalesOrderEditComponent,
           ),
         data: { breadcrumb: 'Edit' },
+        canDeactivate: [unsavedChangesGuard],
       },
       {
         // Printable: no header or side menu.
@@ -478,6 +481,44 @@ export const routes: Routes = [
         data: { breadcrumb: 'Edit' },
       },
     ],
+  },
+  // --- Employees (feature key: employees) ---
+  {
+    path: 'employees',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Employees' },
+    children: [
+      {
+        path: '',
+        canActivate: [featureGuard('employees', 'readonly')],
+        loadComponent: () =>
+          import('./features/employees/employee-list/employee-list').then((m) => m.EmployeeListComponent),
+      },
+      {
+        path: 'new',
+        canActivate: [featureGuard('employees', 'user')],
+        loadComponent: () =>
+          import('./features/employees/employee-edit/employee-edit').then((m) => m.EmployeeEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        canActivate: [featureGuard('employees', 'user')],
+        loadComponent: () =>
+          import('./features/employees/employee-edit/employee-edit').then((m) => m.EmployeeEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
+  // --- Staff transfers (feature key: staff-transfers) ---
+  {
+    path: 'staff-transfers',
+    canActivate: [authGuard, featureGuard('staff-transfers', 'readonly')],
+    data: { breadcrumb: 'Staff transfers' },
+    loadComponent: () =>
+      import('./features/staff-transfers/staff-transfer-list/staff-transfer-list').then(
+        (m) => m.StaffTransferListComponent,
+      ),
   },
   {
     path: 'guides',

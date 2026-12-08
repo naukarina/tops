@@ -9,7 +9,7 @@ import { CommonModule } from '@angular/common';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
-import { Observable, ReplaySubject, Subject, isObservable, of } from 'rxjs';
+import { Observable, ReplaySubject, Subject, combineLatest, isObservable, of } from 'rxjs';
 import { takeUntil, startWith } from 'rxjs/operators';
 
 @Component({
@@ -91,13 +91,10 @@ export class SearchableSelectComponent implements OnInit, OnDestroy, ControlValu
     this.options$ = isObservable(this.options) ? this.options : of(this.options || []);
 
     // 3. Combine options and search to create the filtered list
-    this.searchCtrl.valueChanges
-      .pipe(startWith(''), takeUntil(this._onDestroy))
-      .subscribe((search) => {
-        this.options$.subscribe((opts) => {
-          this.filterOptions(opts, search || '');
-        });
-      });
+    // One subscription to the options for the life of the field (not a new one per keystroke).
+    combineLatest([this.options$, this.searchCtrl.valueChanges.pipe(startWith(''))])
+      .pipe(takeUntil(this._onDestroy))
+      .subscribe(([opts, search]) => this.filterOptions(opts, search || ''));
   }
 
   ngOnDestroy(): void {

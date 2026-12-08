@@ -175,7 +175,7 @@
                             @if (offer.isDiscounted) {
                             <button type="button" class="oc-promo-info" title="Promotion details"
                                 (click)="openPromotionInfo(offer, $event)">
-                                <mat-icon>info_outline</mat-icon>
+                                <mat-icon>info</mat-icon>
                             </button>
                             }
                             <span class="oc-promo-price">{{ currency }} {{ offer.price | number:'1.0-0' }}</span>
@@ -198,7 +198,7 @@
                         @if (selectedOfferForRoom(card.roomCandidateId, card.roomId); as sel) {
                         <button mat-icon-button color="primary" type="button" title="View breakdown"
                             (click)="openDetails(sel)">
-                            <mat-icon>info_outline</mat-icon>
+                            <mat-icon>info</mat-icon>
                         </button>
                         <button mat-icon-button color="accent" type="button" title="Selected">
                             <mat-icon>check_circle</mat-icon>

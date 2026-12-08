@@ -13,7 +13,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatIconModule } from '@angular/material/icon'; // <-- Add this import
+import { MatIconModule } from '@angular/material/icon';
+import { IconPickerComponent } from '../../../shared/components/icon-picker/icon-picker';
 
 @Component({
   selector: 'app-app-feature-edit',
@@ -27,7 +28,8 @@ import { MatIconModule } from '@angular/material/icon'; // <-- Add this import
     MatInputModule,
     MatButtonModule,
     MatSlideToggleModule,
-    MatIconModule, // <-- Add to imports array
+    MatIconModule,
+    IconPickerComponent,
   ],
   templateUrl: './app-feature-edit.html',
   styleUrls: ['./app-feature-edit.scss'],

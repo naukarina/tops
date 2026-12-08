@@ -1,0 +1,210 @@
+:host {
+    display: block;
+}
+
+mat-card {
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+mat-card-header {
+    padding-bottom: 0;
+    align-items: center;
+}
+
+mat-card-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: #333;
+}
+
+.spacer {
+    flex: 1;
+}
+
+.report-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+.report-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin: 0;
+}
+
+.year-nav {
+    display: flex;
+    align-items: center;
+}
+
+.year-label {
+    font-weight: 600;
+    min-width: 40px;
+    text-align: center;
+}
+
+.report-note {
+    font-size: 13px;
+    color: #6c757d;
+}
+
+.report-empty {
+    color: #6c757d;
+    margin: 0;
+    padding: 8px 0 16px;
+}
+
+.chart-wrap {
+    position: relative;
+    height: 300px;
+}
+
+/* ---- Stat tiles (same look as the dashboard) ---- */
+.stat-tile .stat-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+}
+
+.stat-tile .stat-value {
+    font-size: 26px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-tile .stat-sub {
+    font-size: 13px;
+    color: #6c757d;
+    margin: 0;
+}
+
+/* ---- Breakdown bars ---- */
+.share-heading {
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+    margin: 20px 0 8px;
+}
+
+.share-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 8px;
+}
+
+.share-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #333;
+}
+
+.share-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+
+.share-track {
+    height: 6px;
+    background: #f0efea;
+    border-radius: 3px;
+    margin: 4px 0 2px;
+}
+
+.share-bar {
+    height: 100%;
+    background: #2a78d6;
+    border-radius: 3px;
+}
+
+.share-sub {
+    font-size: 12px;
+    color: #898781;
+    margin-bottom: 10px;
+}
+
+/* ---- Pivot table ---- */
+.pivot-scroll {
+    overflow-x: auto;
+    margin-top: 8px;
+}
+
+.pivot {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+
+    th,
+    td {
+        padding: 6px 8px;
+        text-align: right;
+        white-space: nowrap;
+        border-bottom: 1px solid #eeede8;
+    }
+
+    th {
+        font-weight: 600;
+        color: #6c757d;
+        position: sticky;
+        top: 0;
+        background: #fff;
+    }
+
+    .name-col {
+        text-align: left;
+        min-width: 220px;
+    }
+
+    .total-col {
+        font-weight: 600;
+    }
+
+    .country-row {
+        cursor: pointer;
+        font-weight: 500;
+        color: #1a1a1a;
+
+        &:hover {
+            background: #f6f8fb;
+        }
+    }
+
+    .caret {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+        vertical-align: middle;
+        color: #898781;
+    }
+
+    .to-count {
+        color: #898781;
+        font-weight: 400;
+    }
+
+    .to-row {
+        color: #52514e;
+
+        .name-col {
+            padding-left: 34px;
+        }
+    }
+
+    tfoot td {
+        font-weight: 600;
+        color: #1a1a1a;
+        border-top: 2px solid #d6d5cf;
+        border-bottom: none;
+    }
+}

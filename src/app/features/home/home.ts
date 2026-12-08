@@ -8,6 +8,7 @@ import { Subscription } from 'rxjs';
 import Chart from 'chart.js/auto';
 import { AccommodationService } from '../accommodations/services/accommodation.service';
 import { Accommodation } from '../accommodations/models/accommodation.model';
+import { TurnoverReportComponent } from './turnover-report/turnover-report';
 
 // Dataviz reference palette (light mode, validated against the white card surface).
 // Blue/orange are categorical slots 1-2 and identify Confirmed/Quotation everywhere
@@ -32,7 +33,7 @@ interface StatusRow {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [MatCardModule, MatIconModule, MatButtonModule, CommonModule, RouterModule],
+  imports: [MatCardModule, MatIconModule, MatButtonModule, CommonModule, RouterModule, TurnoverReportComponent],
   templateUrl: './home.html',
   styleUrls: ['./home.scss'],
 })

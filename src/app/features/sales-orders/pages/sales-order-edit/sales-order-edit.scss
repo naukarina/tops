@@ -272,3 +272,16 @@
     width: 100%;
   }
 }
+
+// While an order loads, the form is inert (see loading in the component).
+.loading-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #6c757d;
+}
+.so-grid.is-loading {
+  opacity: 0.55;
+}

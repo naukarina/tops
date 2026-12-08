@@ -216,9 +216,20 @@ export const DISPATCH_TYPES: ReservationType[] = [
   ReservationType.EXCURSION,
 ];
 
+/**
+ * Why a reservation exists. Unset: a guest service sold on a sales order.
+ * STAFF: a staff transfer — planned and paid to the supplier like any other
+ * reservation, but it has no sales order (salesOrderId '') and is never invoiced.
+ */
+export enum ReservationPurpose {
+  STAFF = 'STAFF',
+}
+
 export interface Reservation extends BaseDocument {
-  salesOrderId: string;
+  salesOrderId: string; // '' for staff transfers
   type: ReservationType;
+  purpose?: ReservationPurpose | null;
+  employeeIds?: string[]; // STAFF: the employees travelling (guestName holds their names)
 
   status: ReservationStatus;
   pendingChange: ReservationChange | null; // at most one open change at a time

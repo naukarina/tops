@@ -15,10 +15,16 @@ import { ALL_EXTENSIONS } from './extensions';
 import { environment } from '../environments/environment';
 import { DATE_PIPE_DEFAULT_OPTIONS } from '@angular/common';
 import { MatNativeDateModule, MAT_DATE_LOCALE } from '@angular/material/core';
+import { inject, provideAppInitializer } from '@angular/core';
+import { MatIconRegistry } from '@angular/material/icon';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
+    // <mat-icon> uses Material Symbols (loaded in index.html), not the frozen Material Icons font.
+    provideAppInitializer(() => {
+      inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
+    }),
     // Optional extensions: active only for companies that enable them.
     ...provideExtensions(...ALL_EXTENSIONS),
     provideAnimationsAsync(),

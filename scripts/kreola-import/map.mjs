@@ -72,8 +72,6 @@ export function mapAll(data, ctx) {
   const crossRate = (from, to) => (from === to ? 1 : Math.round(((rates.get(from) || 0) / (rates.get(to) || 1)) * 1e6) / 1e6);
 
   // ---- partners: suppliers, sales reps, billing tour operators, hotels ----
-  const hotelByPartner = new Map();
-  for (const h of get('hotels')) if (h.partner?.partnerId) hotelByPartner.set(h.partner.partnerId, h);
   const typeOf = (t) => (t === 'ATS' || !t ? 'SUPPLIER' : ['HOTEL', 'TOUR_OPERATOR', 'SUPPLIER', 'SALES_REP'].includes(t) ? t : 'SUPPLIER');
   const partnerDoc = (p, extra = {}) => ({
     name: str(p.name) ?? '(no name)',
@@ -97,48 +95,86 @@ export function mapAll(data, ctx) {
     const rep = h.salesrep?.uid ? h.salesrep : null;
     return {
       type: 'HOTEL',
-      hotelInfo: { starRating: num(h.stars) || undefined, region: regionOf(h.region) },
+      hotelInfo: { starRating: num(h.stars) || undefined, region: regionOf(h.region), zone: str(h.region) },
       salesRepUserId: rep ? uidOf(rep) : null,
       salesRepName: rep ? fullName(rep) : null,
       contactInfo: { email: str(h.email) ?? undefined, tel: str(h.tel) ?? undefined, address: str(h.address) ?? undefined, town: str(h.city) ?? undefined },
     };
   };
+  // Partner ids: a HOTEL partner takes the id of its hotel and a TOUR_OPERATOR partner the id
+  // of its tour operator (the export's externalId), because guests, contracts and reservations
+  // point to those; every other partner (supplier, sales rep, ATS) keeps its own id.
+  const kPartners = get('partners');
+  const hasExternalIds = kPartners.some((p) => 'externalId' in p);
+  if (kPartners.length && !hasExternalIds) warn('partners', 'export without externalId: derived from hotels and tour operators', '-');
+  const firstLinks = (list) => {
+    const m = new Map();
+    for (const x of list) if (x.partner?.partnerId && !m.has(x.partner.partnerId)) m.set(x.partner.partnerId, x._id);
+    return m;
+  };
+  const linked = { HOTEL: firstLinks(get('hotels')), TOUR_OPERATOR: firstLinks(get('tour-operators')) };
+  const exists = { HOTEL: new Set(get('hotels').map((h) => h._id)), TOUR_OPERATOR: new Set(get('tour-operators').map((t) => t._id)) };
+  const externalIdOf = (p) => {
+    const t = p.partnerType;
+    if (t !== 'HOTEL' && t !== 'TOUR_OPERATOR') return null;
+    const id = hasExternalIds ? p.externalId : linked[t].get(p._id);
+    return id && exists[t].has(id) ? id : null;
+  };
+  const newPartnerId = new Map(); // Kreola partner id → TOPS partner id
+  const mergedPartner = new Map(); // hotel / tour-operator id → its Kreola partner record
+  for (const p of kPartners) {
+    const ext = externalIdOf(p);
+    newPartnerId.set(p._id, ext ?? p._id);
+    if (ext) mergedPartner.set(ext, p);
+    else if (p.partnerType === 'HOTEL') warn('partners', 'HOTEL partner without a hotel: keeps its partner id', p._id);
+    else if (p.partnerType === 'TOUR_OPERATOR') warn('partners', 'TOUR_OPERATOR partner without a tour operator: keeps its partner id', p._id);
+  }
   const partnerIds = new Set();
-  for (const p of get('partners')) {
-    const h = hotelByPartner.get(p._id);
-    const doc = partnerDoc(p, h ? hotelExtra(h) : {});
-    if (h) {
-      doc.name = str(h.name) ?? doc.name;
-      doc.contactInfo = { ...doc.contactInfo, ...Object.fromEntries(Object.entries(hotelExtra(h).contactInfo).filter(([, v]) => v)) };
-      doc.extensions.kreola.hotelId = h._id;
-      doc.extensions.kreola.hotelCode = h.hotelCode ?? null;
-    }
-    put('partners', p._id, { ...base(p), ...doc });
+  for (const p of kPartners) {
+    if (newPartnerId.get(p._id) !== p._id) continue; // merged into its hotel / tour operator below
+    put('partners', p._id, { ...base(p), ...partnerDoc(p) });
     partnerIds.add(p._id);
   }
-  // Hotels without a partner record become HOTEL partners of their own.
-  const hotelPartnerId = new Map(); // Kreola hotel id → TOPS partner id
+  const nonEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+  // Every hotel is a HOTEL partner with the hotel id; its HOTEL partner record, if any, is merged in
+  // (partner details, with the hotel's own contact details on top).
+  const hotelPartnerId = new Map(); // Kreola hotel id → TOPS partner id (the same id)
   for (const h of get('hotels')) {
-    const pid = h.partner?.partnerId && partnerIds.has(h.partner.partnerId) ? h.partner.partnerId : h._id;
-    hotelPartnerId.set(h._id, pid);
-    if (pid === h._id) {
-      put('partners', h._id, { ...base(h), ...partnerDoc({ name: h.name, partnerType: 'HOTEL', currency: 'MUR' }, hotelExtra(h)), extensions: { kreola: { hotelId: h._id, hotelCode: h.hotelCode ?? null } } });
-      partnerIds.add(h._id);
-      warn('partners', 'hotel without partner record: created from the hotel', h._id);
-    }
+    if (partnerIds.has(h._id)) { warn('partners', 'hotel id clashes with a partner id', h._id); continue; }
+    const p = mergedPartner.get(h._id);
+    if (!p) warn('partners', 'hotel without HOTEL partner record: created from the hotel', h._id);
+    const extra = hotelExtra(h);
+    const doc = partnerDoc(p ?? { name: h.name, partnerType: 'HOTEL', currency: 'MUR' }, extra);
+    doc.name = str(h.name) ?? doc.name;
+    if (p) doc.contactInfo = { ...partnerDoc(p).contactInfo, ...nonEmpty(extra.contactInfo) };
+    doc.extensions.kreola = { ...doc.extensions.kreola, hotelId: h._id, hotelCode: h.hotelCode ?? null, partnerId: p?._id ?? null };
+    put('partners', h._id, { ...base(p ?? h), ...doc });
+    partnerIds.add(h._id);
+    hotelPartnerId.set(h._id, h._id);
   }
-  // Tour operators (price-list holders) become TOUR_OPERATOR partners with their own id;
-  // contact details come from their billing partner.
+  // Every tour operator (price-list holder) is a TOUR_OPERATOR partner with the tour-operator id;
+  // details from its TOUR_OPERATOR partner record when merged, else from the embedded billing partner.
   const toIds = new Set();
   for (const t of get('tour-operators')) {
-    const p = t.partner ?? {};
-    const doc = partnerDoc({ ...p, name: t.name, partnerType: 'TOUR_OPERATOR', currency: currency(t.currency) ?? p.currency, remarks: t.remarks, deactivated: t.deactivated }, {});
-    doc.extensions.kreola = { tourOperatorCode: t.tourOperatorCode ?? null, tourOperatorCodeLegacy: t.tourOperatorCodeLegacy ?? null, billingPartnerId: p.partnerId ?? null, paymentType: t.paymentType ?? null };
     if (partnerIds.has(t._id)) { warn('partners', 'tour operator id clashes with a partner id', t._id); continue; }
+    const merged = mergedPartner.get(t._id);
+    const p = merged ?? t.partner ?? {};
+    const doc = partnerDoc({ ...p, name: t.name, partnerType: 'TOUR_OPERATOR', currency: currency(t.currency) ?? currency(p.currency) ?? 'EUR' /* no currency anywhere: EUR, as the Kreola hotel API assumes */, remarks: t.remarks, deactivated: t.deactivated }, {});
+    const billing = t.partner?.partnerId ?? null;
+    doc.extensions.kreola = {
+      ...doc.extensions.kreola,
+      tourOperatorCode: t.tourOperatorCode ?? null, tourOperatorCodeLegacy: t.tourOperatorCodeLegacy ?? null,
+      billingPartnerId: billing ? newPartnerId.get(billing) ?? billing : null, partnerId: merged?._id ?? null, paymentType: t.paymentType ?? null,
+    };
     put('partners', t._id, { ...base(t), ...doc });
+    partnerIds.add(t._id);
     toIds.add(t._id);
   }
-  const partnerRef = (p) => (p?.partnerId && partnerIds.has(p.partnerId) ? p.partnerId : null);
+  // A Kreola partner reference → the TOPS partner id (hotels and tour operators: their own id).
+  const partnerRef = (p) => {
+    const id = p?.partnerId ? newPartnerId.get(p.partnerId) ?? p.partnerId : null;
+    return id && partnerIds.has(id) ? id : null;
+  };
   const partnerName = (id) => out.partners?.get(id)?.name ?? null;
 
   // ---- vehicle categories, vehicles, drivers, guides ----

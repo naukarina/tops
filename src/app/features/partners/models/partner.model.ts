@@ -32,6 +32,8 @@ export interface Partner extends BaseDocument {
   hotelInfo?: {
     starRating?: number;
     region?: Region;
+    // Finer area used by the Kreola hotel API and its destination search, e.g. "North 5", "Reunion".
+    zone?: string | null;
   };
   isActive: boolean;
   companyId: string; // Assigned automatically based on the user creating the partner

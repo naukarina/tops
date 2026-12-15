@@ -56,6 +56,7 @@ export interface PartnerForm {
   hotelInfo?: FormGroup<{
     starRating: FormControl<number | null>;
     region: FormControl<Region | null>;
+    zone: FormControl<string | null>;
   }>;
 }
 
@@ -177,6 +178,7 @@ export class PartnerEditComponent implements OnInit, OnDestroy {
       this.fb.group({
         starRating: this.fb.control<number | null>(null),
         region: this.fb.control<Region | null>(null),
+        zone: this.fb.control<string | null>(null),
       }),
     );
   }

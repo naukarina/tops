@@ -1,4 +1,4 @@
-import { onCall, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 // --- ADDED ---
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
@@ -11,6 +11,7 @@ import {
   assignOrderNumber,
   assignSequenceNumber,
 } from './order-number';
+import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
 // --- END ADD ---
 
 admin.initializeApp();
@@ -35,8 +36,21 @@ interface CreateUserData {
 async function getCallerProfile(uid: string) {
   const snap = await admin.firestore().collection('users').doc(uid).get();
   return snap.data() as
-    | { b2bMerchantId?: number; b2bExternalMerchantId?: string; documentStatus?: string }
+    | {
+        b2bMerchantId?: number;
+        b2bExternalMerchantId?: string;
+        documentStatus?: string;
+        isActive?: boolean;
+        companyId?: string | null;
+        roles?: string[];
+        permissions?: Record<string, string>;
+      }
     | undefined;
+}
+
+// Same notion of "inactive" as firestore.rules (isActive()).
+function isInactiveProfile(profile: { isActive?: boolean; documentStatus?: string }): boolean {
+  return profile.isActive === false || profile.documentStatus === 'INACTIVE';
 }
 
 // Internal staff only: B2B partners must never reach the unrestricted merchant/price proxies.
@@ -45,7 +59,7 @@ async function assertInternalUser(request: CallableRequest): Promise<void> {
     throw new HttpsError('unauthenticated', 'Must be authenticated.');
   }
   const profile = await getCallerProfile(request.auth.uid);
-  if (!profile || profile.b2bMerchantId != null) {
+  if (!profile || profile.b2bMerchantId != null || isInactiveProfile(profile)) {
     throw new HttpsError('permission-denied', 'Not allowed for this account.');
   }
 }
@@ -60,7 +74,7 @@ async function getB2bBinding(request: CallableRequest) {
     !profile ||
     profile.b2bMerchantId == null ||
     !profile.b2bExternalMerchantId ||
-    profile.documentStatus === 'INACTIVE'
+    isInactiveProfile(profile)
   ) {
     throw new HttpsError('permission-denied', 'Not a B2B partner account.');
   }
@@ -92,15 +106,33 @@ export const createUser = onCall(async (request) => {
   }
   const adminId = request.auth!.uid; // assertInternalUser guarantees auth
 
+  // Same authority as firestore.rules for users/*: a platform admin, or a company user admin
+  // creating accounts in their own company only.
+  const caller = await getCallerProfile(adminId);
+  const callerIsSuperAdmin = !!caller?.roles?.includes('superadmin');
+  if (
+    !callerIsSuperAdmin &&
+    !(
+      caller?.permissions?.['users'] === 'admin' &&
+      !!caller.companyId &&
+      caller.companyId === companyId
+    )
+  ) {
+    throw new HttpsError(
+      'permission-denied',
+      'You are not allowed to create users for this company.',
+    );
+  }
+
   // Roles: plain strings, no duplicates; B2B partner accounts get none.
   const newRoles = b2bMerchant
     ? []
     : [...new Set((Array.isArray(roles) ? roles : []).filter((r) => typeof r === 'string' && r))];
-  if (newRoles.includes('superadmin')) {
-    const caller = (await admin.firestore().collection('users').doc(adminId).get()).data();
-    if (!caller?.roles?.includes('superadmin')) {
-      throw new HttpsError('permission-denied', 'Only a platform admin can grant the platform-admin role.');
-    }
+  if (newRoles.includes('superadmin') && !callerIsSuperAdmin) {
+    throw new HttpsError(
+      'permission-denied',
+      'Only a platform admin can grant the platform-admin role.',
+    );
   }
 
   try {
@@ -173,44 +205,53 @@ export const generateOrderNumber = onDocumentCreated('sales-orders/{orderId}', a
 });
 
 // Credit-note numbers: their own sequence per company.
-export const generateCreditNoteNumber = onDocumentCreated('credit-notes/{creditNoteId}', async (event) => {
-  const snapshot = event.data;
-  if (!snapshot) return;
-  try {
-    await assignSequenceNumber(admin.firestore(), snapshot.ref, CREDIT_NOTE_SEQUENCE);
-  } catch (error) {
-    console.error('Error generating credit note number:', error);
-    throw error;
-  }
-});
+export const generateCreditNoteNumber = onDocumentCreated(
+  'credit-notes/{creditNoteId}',
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+    try {
+      await assignSequenceNumber(admin.firestore(), snapshot.ref, CREDIT_NOTE_SEQUENCE);
+    } catch (error) {
+      console.error('Error generating credit note number:', error);
+      throw error;
+    }
+  },
+);
 
 // Purchase-order numbers: one sequence per company (see order-number.ts).
-export const generatePurchaseOrderNumber = onDocumentCreated('purchase-orders/{purchaseOrderId}', async (event) => {
-  const snapshot = event.data;
-  if (!snapshot) return;
-  try {
-    await assignSequenceNumber(admin.firestore(), snapshot.ref, PURCHASE_ORDER_SEQUENCE);
-  } catch (error) {
-    console.error('Error generating purchase order number:', error);
-    throw error;
-  }
-});
+export const generatePurchaseOrderNumber = onDocumentCreated(
+  'purchase-orders/{purchaseOrderId}',
+  async (event) => {
+    const snapshot = event.data;
+    if (!snapshot) return;
+    try {
+      await assignSequenceNumber(admin.firestore(), snapshot.ref, PURCHASE_ORDER_SEQUENCE);
+    } catch (error) {
+      console.error('Error generating purchase order number:', error);
+      throw error;
+    }
+  },
+);
 
 // Grouped-invoice numbers: given when the invoice is issued (drafts have none),
 // so the issued invoices are numbered without gaps.
-export const generateGroupInvoiceNumber = onDocumentUpdated('group-invoices/{groupInvoiceId}', async (event) => {
-  const after = event.data?.after;
-  if (!after) return;
-  if (after.get('status') !== 'ISSUED') return;
-  const n = after.get('invoiceNumber');
-  if (typeof n === 'number' && n > 0) return;
-  try {
-    await assignSequenceNumber(admin.firestore(), after.ref, GROUP_INVOICE_SEQUENCE);
-  } catch (error) {
-    console.error('Error generating grouped invoice number:', error);
-    throw error;
-  }
-});
+export const generateGroupInvoiceNumber = onDocumentUpdated(
+  'group-invoices/{groupInvoiceId}',
+  async (event) => {
+    const after = event.data?.after;
+    if (!after) return;
+    if (after.get('status') !== 'ISSUED') return;
+    const n = after.get('invoiceNumber');
+    if (typeof n === 'number' && n > 0) return;
+    try {
+      await assignSequenceNumber(admin.firestore(), after.ref, GROUP_INVOICE_SEQUENCE);
+    } catch (error) {
+      console.error('Error generating grouped invoice number:', error);
+      throw error;
+    }
+  },
+);
 
 // Kreola ERP API (prod and dev, same API shape, separate credentials).
 // Credentials live in Firebase secrets, never in source:
@@ -428,3 +469,41 @@ export const b2bGetPricesProxy = onCall(kreolaOpts, async (request) => {
     throw new HttpsError('internal', error.response?.statusText || 'API Error');
   }
 });
+
+// --- Partner lists for outside systems (Kreola hotel API sync) ---------------------
+// GET https://<region>-<project>.cloudfunctions.net/partnerHotels?company=<id>&key=<key>
+// GET https://<region>-<project>.cloudfunctions.net/partnerTourOperators?company=<id>&key=<key>
+// The key is companies/{companyId}/private/partnerApi { key } (see partner-api.ts).
+function partnerListEndpoint(
+  list: (
+    db: admin.firestore.Firestore,
+    companyId: string,
+    company: admin.firestore.DocumentData,
+  ) => Promise<unknown[]>,
+) {
+  return onRequest({ cors: false, memory: '256MiB' }, async (req, res) => {
+    if (req.method !== 'GET') {
+      res.status(405).json({ message: 'Only GET is allowed' });
+      return;
+    }
+    try {
+      const db = admin.firestore();
+      const companyId = String(req.query.company ?? '');
+      const company = await checkAccess(db, companyId, req.query.key);
+      res.set('Cache-Control', 'no-store');
+      res.status(200).json({ message: 'Success!', data: await list(db, companyId, company) });
+    } catch (error: any) {
+      if (error instanceof PartnerApiError) {
+        res.status(error.status).json({ message: error.message });
+        return;
+      }
+      console.error('Partner list error:', error);
+      res.status(500).json({ message: 'Something went wrong' });
+    }
+  });
+}
+
+export const partnerHotels = partnerListEndpoint((db, companyId) => listHotels(db, companyId));
+export const partnerTourOperators = partnerListEndpoint((db, companyId, company) =>
+  listTourOperators(db, companyId, company),
+);

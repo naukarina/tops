@@ -26,6 +26,16 @@ for (const [id, o] of orders) {
   if (!(o.orderNumber > 0)) bad('order without number', id);
 }
 for (const [id, p] of pays) if (!orders.has(p.salesOrderId)) bad('payment → missing order', id);
+// Partner ids (hotels and tour operators use their own id since the externalId change).
+for (const [id, g] of guests) if (g.tourOperatorId && !partners.has(g.tourOperatorId)) bad('guest → missing tour operator', id);
+for (const [id, r] of res) if (r.fulfillment?.supplierId && !partners.has(r.fulfillment.supplierId)) bad('reservation → missing supplier', id);
+for (const [id, g] of gis) if (g.partnerId && !partners.has(g.partnerId)) bad('group invoice → missing partner', id);
+for (const c of ['items', 'purchase-orders']) for (const d of (await db.collection(c).get()).docs) {
+  const pid = d.get('partnerId') || d.get('supplierId');
+  if (pid && !partners.has(pid)) bad(`${c} → missing partner`, d.id);
+}
+const byType = {}; for (const p of partners.values()) byType[p.type] = (byType[p.type] || 0) + 1;
+console.log('partners by type', byType);
 for (const [id, c] of cns) if (!orders.has(c.salesOrderId)) bad('credit note → missing order', id);
 for (const [id, g] of gis) for (const sid of g.salesOrderIds) if (orders.get(sid)?.groupInvoiceId !== id) bad('group invoice → order not pointing back', id);
 console.log('counts', { orders: orders.size, reservations: res.size, trips: trips.size, payments: pays.size, creditNotes: cns.size, groupInvoices: gis.size, partners: partners.size, guests: guests.size });

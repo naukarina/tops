@@ -14,6 +14,20 @@
       "runtimeArgs": ["ng", "serve", "--port", "4201"],
       "port": 4201,
       "autoPort": false
+    },
+    {
+      "name": "kreola-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:\\APPS\\kreola-api", "run", "start:dev"],
+      "port": 3000,
+      "autoPort": false
+    },
+    {
+      "name": "kreola-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:\\APPS\\kreola-admin", "start"],
+      "port": 4200,
+      "autoPort": false
     }
   ]
 }

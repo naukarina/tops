@@ -19,6 +19,11 @@ export interface B2bHotelsResponse {
   hotels: B2bHotel[];
 }
 
+// Formats are documented in docs/b2b-api.md
+export interface B2bPricesResponse {
+  markets: { marketId: number | null; currency: string | null; offers: any[] }[];
+}
+
 // The merchant is resolved server-side from the signed-in partner account,
 // so none of these calls take a merchant argument.
 @Injectable({ providedIn: 'root' })
@@ -36,9 +41,9 @@ export class B2bPricingService {
     startDate: string;
     endDate: string;
     roomCandidates: any[];
-  }): Promise<any[]> {
+  }): Promise<B2bPricesResponse> {
     const fn = httpsCallable(this.functions, 'b2bGetPricesProxy');
     const result = await fn(payload);
-    return result.data as any[];
+    return result.data as B2bPricesResponse;
   }
 }

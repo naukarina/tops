@@ -22,7 +22,6 @@ import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { parseOffers } from '../accommodations/services/offer-parser';
 import { PriceDetailsDialogComponent } from '../accommodations/accommodation-edit/price-details-dialog';
 import { PromotionInfoDialogComponent } from '../accommodations/accommodation-edit/promotion-info-dialog';
 import { B2bHotel, B2bPricingService } from './b2b-pricing.service';
@@ -204,7 +203,7 @@ export class B2bPricingComponent implements OnInit {
     this.searching = true;
     this.clearResults();
     try {
-      const raw = await this.service.getPrices({
+      const response = await this.service.getPrices({
         externalHotelId: String(val.externalHotelId),
         startDate: this.toApiDate(val.startDate),
         endDate: this.toApiDate(val.endDate),
@@ -213,10 +212,12 @@ export class B2bPricingComponent implements OnInit {
           paxes: r.paxes.map((p: any, pIndex: number) => ({ id: pIndex + 1, age: p.age })),
         })),
       });
-      // Availability returns one entry per hotel market; keep only the chosen country's
-      const marketRaw = market ? (raw ?? []).filter((r: any) => r.hotelMarketId === market.id) : raw;
-      this.currency = market?.currency || marketRaw?.[0]?.currency || 'EUR';
-      this.results = parseOffers(marketRaw);
+      // One entry per hotel market; take the chosen country's
+      const prices = market
+        ? response.markets.find((m) => m.marketId === market.id)
+        : response.markets[0];
+      this.currency = prices?.currency || 'EUR';
+      this.results = prices?.offers ?? [];
       const start = new Date(val.startDate);
       const end = new Date(val.endDate);
       this.searched = {

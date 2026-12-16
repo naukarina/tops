@@ -12,6 +12,7 @@ import {
   assignSequenceNumber,
 } from './order-number';
 import { createTokenCache } from './kreola-token';
+import { toHotelsResponse, toPricesResponse } from './b2b-response';
 import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
 // --- END ADD ---
@@ -444,17 +445,7 @@ export const b2bGetHotelsProxy = onCall(b2bOpts, async (request) => {
       getB2bHotels(merchantId),
       getB2bCountries(merchantId),
     ]);
-    return {
-      countries,
-      hotels: hotels.map((h) => ({
-        externalHotelId: h.externalHotelId,
-        name: h.name,
-        // Each market prices the hotel for one country, in its own currency
-        markets: (h.hotelMarkets ?? [])
-          .filter((m: any) => m.active !== false)
-          .map((m: any) => ({ id: m.id, country: m.country, currency: m.currency })),
-      })),
-    };
+    return toHotelsResponse(countries, hotels);
   } catch (error: any) {
     console.error('B2B Hotels Error:', error.response?.data || error.message);
     throw new HttpsError('internal', error.response?.statusText || 'API Error');
@@ -484,7 +475,8 @@ export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
 
   try {
     const hotels = await getB2bHotels(merchantId);
-    if (!hotels.some((h) => String(h.externalHotelId) === String(externalHotelId))) {
+    const hotel = hotels.find((h) => String(h.externalHotelId) === String(externalHotelId));
+    if (!hotel) {
       throw new HttpsError('permission-denied', 'Hotel not available for this partner.');
     }
 
@@ -502,7 +494,11 @@ export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
         },
       ),
     );
-    return response.data;
+    return toPricesResponse(
+      { externalHotelId, startDate, endDate },
+      hotel.hotelMarkets ?? [],
+      response.data as any[],
+    );
   } catch (error: any) {
     if (error instanceof HttpsError) throw error;
     console.error('B2B Prices Error:', error.response?.data || error.message);

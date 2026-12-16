@@ -57,6 +57,10 @@ export class B2bPricingComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   authService = inject(AuthService);
 
+  // Same caps as the b2bGetPricesProxy function
+  readonly maxRooms = 5;
+  readonly maxGuests = 6;
+
   form!: FormGroup;
   // All of the partner's hotels; `hotels` is the subset sold in the chosen country
   private allHotels: B2bHotel[] = [];
@@ -120,7 +124,7 @@ export class B2bPricingComponent implements OnInit {
       this.applyCountry();
     } catch (e) {
       console.error('Failed to load hotels', e);
-      this.notification.showError('Could not load your hotels.');
+      this.notification.showError(this.errorText(e, 'Could not load your hotels.'));
     } finally {
       this.hotelsLoading = false;
       this.cdr.detectChanges();
@@ -229,12 +233,19 @@ export class B2bPricingComponent implements OnInit {
     } catch (e) {
       console.error('Availability error:', e);
       this.clearResults();
-      this.notification.showError('Failed to fetch prices.');
+      this.notification.showError(this.errorText(e, 'Failed to fetch prices.'));
     } finally {
       this.searching = false;
       // The Firebase callable resolves outside Angular's zone, so refresh the view explicitly
       this.cdr.detectChanges();
     }
+  }
+
+  // Limit errors carry a message meant for the user; anything else gets the generic text
+  private errorText(e: any, fallback: string): string {
+    return ['functions/resource-exhausted', 'functions/invalid-argument'].includes(e?.code)
+      ? e.message
+      : fallback;
   }
 
   // API expects plain YYYY-MM-DD; local date parts to avoid timezone off-by-one

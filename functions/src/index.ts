@@ -11,6 +11,8 @@ import {
   assignOrderNumber,
   assignSequenceNumber,
 } from './order-number';
+import { createTokenCache } from './kreola-token';
+import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
 // --- END ADD ---
 
@@ -277,7 +279,7 @@ function getKreolaEnv(data: any): KreolaEnv {
   return data?.environment === 'dev' ? 'dev' : 'prod';
 }
 
-async function getKreolaToken(env: KreolaEnv): Promise<string> {
+async function signInToKreola(env: KreolaEnv): Promise<string> {
   const creds =
     env === 'dev'
       ? { email: KREOLA_DEV_EMAIL.value(), password: KREOLA_DEV_PASSWORD.value() }
@@ -286,21 +288,24 @@ async function getKreolaToken(env: KreolaEnv): Promise<string> {
   return res.data.access_token;
 }
 
+// Reuses the token per environment instead of signing in on every call.
+const kreolaTokens = createTokenCache(signInToKreola);
+
 export const getRoomPricesProxy = onCall(kreolaOpts, async (request) => {
   await assertInternalUser(request);
   const env = getKreolaEnv(request.data);
   const { payload } = request.data;
 
   try {
-    const token = await getKreolaToken(env);
-
-    const response = await axios.post(`${KREOLA_URLS[env]}/erp/availability`, payload, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-    });
+    const response = await kreolaTokens.run(env, (token) =>
+      axios.post(`${KREOLA_URLS[env]}/erp/availability`, payload, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+      }),
+    );
 
     return response.data;
   } catch (error: any) {
@@ -317,13 +322,14 @@ export const getMerchantsProxy = onCall(kreolaOpts, async (request) => {
   await assertInternalUser(request);
   const env = getKreolaEnv(request.data);
   try {
-    const token = await getKreolaToken(env);
-    const response = await axios.get(`${KREOLA_URLS[env]}/erp/merchants`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-    });
+    const response = await kreolaTokens.run(env, (token) =>
+      axios.get(`${KREOLA_URLS[env]}/erp/merchants`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }),
+    );
     return response.data;
   } catch (error: any) {
     console.error('Merchants Proxy Error:', error.response?.data || error.message);
@@ -341,15 +347,16 @@ export const getMerchantHotelsProxy = onCall(kreolaOpts, async (request) => {
   const { merchantId, countryCode } = request.data;
 
   try {
-    const token = await getKreolaToken(env);
-    const response = await axios.get(`${KREOLA_URLS[env]}/erp/merchants/${merchantId}/hotels`, {
-      // Only sent for merchants that operate in several countries
-      params: countryCode ? { countryCode } : undefined,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-    });
+    const response = await kreolaTokens.run(env, (token) =>
+      axios.get(`${KREOLA_URLS[env]}/erp/merchants/${merchantId}/hotels`, {
+        // Only sent for merchants that operate in several countries
+        params: countryCode ? { countryCode } : undefined,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }),
+    );
     return response.data;
   } catch (error: any) {
     console.error('Merchant Hotels Proxy Error:', error.response?.data || error.message);
@@ -367,16 +374,16 @@ export const getMerchantHotelListProxy = onCall(kreolaOpts, async (request) => {
   const { externalMerchantId } = request.data;
 
   try {
-    const token = await getKreolaToken(env);
-
     // Now GET with a query param — was POST /merchants/hotel-list
-    const response = await axios.get(`${KREOLA_URLS[env]}/erp/hotel-list`, {
-      params: { externalMerchantId },
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-      },
-    });
+    const response = await kreolaTokens.run(env, (token) =>
+      axios.get(`${KREOLA_URLS[env]}/erp/hotel-list`, {
+        params: { externalMerchantId },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      }),
+    );
 
     return response.data;
   } catch (error: any) {
@@ -392,27 +399,46 @@ export const getMerchantHotelListProxy = onCall(kreolaOpts, async (request) => {
 // --- B2B partner module -------------------------------------------------------
 // The merchant is never taken from the request: it comes from the caller's users/{uid} doc,
 // so a partner can only ever see the hotels and prices of their own merchant.
+// Limits for outside users: partners' calls all end up on the Kreola API.
+const B2B_HOTEL_LIMITS: Limit[] = [{ max: 10, windowMs: MINUTE_MS }];
+const B2B_PRICE_LIMITS: Limit[] = [
+  { max: 30, windowMs: MINUTE_MS },
+  { max: 1000, windowMs: DAY_MS },
+];
+const B2B_MAX_ROOMS = 5;
+const B2B_MAX_GUESTS_PER_ROOM = 6;
+const b2bOpts = { ...kreolaOpts, maxInstances: 5 };
+
+async function enforceRateLimit(uid: string, action: string, limits: Limit[]): Promise<void> {
+  if (!(await consumeRateLimit(admin.firestore(), `${uid}_${action}`, limits))) {
+    throw new HttpsError('resource-exhausted', 'Too many requests. Please try again later.');
+  }
+}
+
 async function getB2bHotels(merchantId: number): Promise<any[]> {
-  const token = await getKreolaToken('prod');
-  const response = await axios.get(`${KREOLA_URLS.prod}/erp/merchants/${merchantId}/hotels`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-  });
+  const response = await kreolaTokens.run('prod', (token) =>
+    axios.get(`${KREOLA_URLS.prod}/erp/merchants/${merchantId}/hotels`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    }),
+  );
   return (response.data as any[]).filter((h) => h.active !== false);
 }
 
 // Country codes the merchant operates in, from /erp/merchants (countries: [{ country: 'GB' }])
 async function getB2bCountries(merchantId: number): Promise<string[]> {
-  const token = await getKreolaToken('prod');
-  const response = await axios.get(`${KREOLA_URLS.prod}/erp/merchants`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-  });
+  const response = await kreolaTokens.run('prod', (token) =>
+    axios.get(`${KREOLA_URLS.prod}/erp/merchants`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    }),
+  );
   const merchant = (response.data as any[]).find((m) => Number(m.id) === Number(merchantId));
   const codes: string[] = (merchant?.countries ?? []).map((c: any) => c?.country).filter(Boolean);
   return [...new Set(codes)].sort();
 }
 
-export const b2bGetHotelsProxy = onCall(kreolaOpts, async (request) => {
+export const b2bGetHotelsProxy = onCall(b2bOpts, async (request) => {
   const { merchantId } = await getB2bBinding(request);
+  await enforceRateLimit(request.auth!.uid, 'hotels', B2B_HOTEL_LIMITS);
   try {
     const [hotels, countries] = await Promise.all([
       getB2bHotels(merchantId),
@@ -435,13 +461,26 @@ export const b2bGetHotelsProxy = onCall(kreolaOpts, async (request) => {
   }
 });
 
-export const b2bGetPricesProxy = onCall(kreolaOpts, async (request) => {
+export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
   const { merchantId, externalMerchantId } = await getB2bBinding(request);
   const { externalHotelId, startDate, endDate, roomCandidates } = request.data ?? {};
 
   if (!externalHotelId || !startDate || !endDate || !Array.isArray(roomCandidates)) {
     throw new HttpsError('invalid-argument', 'Missing hotel, dates or room candidates.');
   }
+  if (
+    roomCandidates.length < 1 ||
+    roomCandidates.length > B2B_MAX_ROOMS ||
+    roomCandidates.some(
+      (r: any) => !Array.isArray(r?.paxes) || r.paxes.length > B2B_MAX_GUESTS_PER_ROOM,
+    )
+  ) {
+    throw new HttpsError(
+      'invalid-argument',
+      `A search allows up to ${B2B_MAX_ROOMS} rooms with ${B2B_MAX_GUESTS_PER_ROOM} guests each.`,
+    );
+  }
+  await enforceRateLimit(request.auth!.uid, 'prices', B2B_PRICE_LIMITS);
 
   try {
     const hotels = await getB2bHotels(merchantId);
@@ -449,18 +488,19 @@ export const b2bGetPricesProxy = onCall(kreolaOpts, async (request) => {
       throw new HttpsError('permission-denied', 'Hotel not available for this partner.');
     }
 
-    const token = await getKreolaToken('prod');
-    const response = await axios.post(
-      `${KREOLA_URLS.prod}/erp/availability`,
-      // Merchant is forced from the account binding, never from the client
-      { externalMerchantId, externalHotelId, startDate, endDate, roomCandidates },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
+    const response = await kreolaTokens.run('prod', (token) =>
+      axios.post(
+        `${KREOLA_URLS.prod}/erp/availability`,
+        // Merchant is forced from the account binding, never from the client
+        { externalMerchantId, externalHotelId, startDate, endDate, roomCandidates },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
         },
-      },
+      ),
     );
     return response.data;
   } catch (error: any) {

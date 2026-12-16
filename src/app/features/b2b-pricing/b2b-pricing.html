@@ -71,7 +71,7 @@
 
             <div class="rooms-head">
                 <h3>Rooms &amp; guests</h3>
-                <button mat-stroked-button color="primary" type="button" (click)="addRoom()">
+                <button mat-stroked-button color="primary" type="button" (click)="addRoom()" [disabled]="roomsArray.length >= maxRooms">
                     <mat-icon>add</mat-icon> Add room
                 </button>
             </div>
@@ -92,7 +92,7 @@
                             </button>
                         </div>
                         }
-                        <button mat-button type="button" (click)="addPax(i)">
+                        <button mat-button type="button" (click)="addPax(i)" [disabled]="getPaxArray(i).length >= maxGuests">
                             <mat-icon>person_add</mat-icon> Add guest
                         </button>
                     </div>

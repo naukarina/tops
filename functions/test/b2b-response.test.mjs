@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { toHotelsResponse, toPricesResponse } = require('../lib/b2b-response.js');
+const { toHotelsResponse, toPricesResponse, toHotelContent } = require('../lib/b2b-response.js');
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -25,8 +25,39 @@ describe('B2B responses', () => {
     assert.deepEqual(response, {
       version: 1,
       countries: ['GB'],
-      hotels: [{ externalHotelId: '7', name: 'Palms', markets: [{ id: 1, country: 'GB', currency: 'GBP' }] }],
+      hotels: [{
+        externalHotelId: '7', name: 'Palms',
+        starRating: null, region: null, description: null, cancellationPolicy: null, checkInOutPolicy: null,
+        isGolfHotel: false, golfIncluded: [], golfExcluded: [], golfPdf: null,
+        markets: [{ id: 1, country: 'GB', currency: 'GBP' }],
+      }],
     });
+  });
+
+  const pdf = { name: 'golf.pdf', size: 10, url: 'https://example.com/golf.pdf' };
+  const partner = {
+    hotelInfo: { starRating: 5, region: 'NORTH', zone: 'North 5' },
+    remarks: 'internal',
+    hotelDetails: {
+      description: '<p>Nice</p>', cancellationPolicy: '', checkInOutPolicy: '<p>14:00</p>',
+      isGolfHotel: true, golfIncluded: ['Green fees', ' '], golfExcluded: ['Caddie'], golfPdf: { path: 'x' },
+    },
+  };
+
+  it('adds the TOPS content of a hotel', () => {
+    const content = toHotelContent(partner, pdf);
+    assert.deepEqual(content, {
+      starRating: 5, region: 'NORTH', description: '<p>Nice</p>', cancellationPolicy: null,
+      checkInOutPolicy: '<p>14:00</p>', isGolfHotel: true, golfIncluded: ['Green fees'], golfExcluded: ['Caddie'], golfPdf: pdf,
+    });
+    const response = toHotelsResponse([], [{ externalHotelId: 7, name: 'Palms', hotelMarkets: [] }], new Map([['7', content]]));
+    assert.equal(response.hotels[0].starRating, 5);
+    assert.ok(!JSON.stringify(response).match(/internal|North 5/));
+  });
+
+  it('gives the golf lists and PDF only for golf hotels', () => {
+    const content = toHotelContent({ ...partner, hotelDetails: { ...partner.hotelDetails, isGolfHotel: false } }, pdf);
+    assert.deepEqual([content.isGolfHotel, content.golfIncluded, content.golfExcluded, content.golfPdf], [false, [], [], null]);
   });
 
   it('returns priced offers per market, without fields of the raw response', () => {

@@ -25,14 +25,38 @@ Request: `{}`
     {
       "externalHotelId": "123",
       "name": "Example Hotel",
+      "starRating": 5,
+      "region": "NORTH",
+      "description": "<p>A beachfront hotel...</p>",
+      "cancellationPolicy": "<p>Free cancellation up to 14 days before arrival.</p>",
+      "checkInOutPolicy": "<p>Check-in from 14:00, check-out until 11:00.</p>",
+      "isGolfHotel": true,
+      "golfIncluded": ["Unlimited green fees", "Buggy"],
+      "golfExcluded": ["Caddie"],
+      "golfPdf": {
+        "name": "golf-programme.pdf",
+        "size": 482113,
+        "url": "https://firebasestorage.googleapis.com/..."
+      },
       "markets": [{ "id": 11, "country": "GB", "currency": "GBP" }]
     }
   ]
 }
 ```
 
-`countries` are the partner's countries. With more than one, let the user pick a country and
-list only the hotels that have a market in it.
+If there is more than one country in `countries`, let the user pick one and list only the hotels
+that have a market there.
+
+- `description`, `cancellationPolicy` and `checkInOutPolicy` are **HTML** (paragraphs, headings,
+  lists, bold, italic, underline, links). Sanitize it before showing it, for example with DOMPurify.
+- `region` is one of `NORTH`, `EAST`, `SOUTH`, `WEST`, `CENTRAL`, `SOUTH_EAST`, `SOUTH_WEST`,
+  `NORTH_EAST`, `NORTH_WEST`.
+- `golfIncluded`, `golfExcluded` and `golfPdf` are only filled for golf hotels
+  (`isGolfHotel: true`); otherwise they are `[]`, `[]` and `null`. `size` is in bytes.
+- `golfPdf.url` opens the PDF directly. Treat it as the PDF's address: do not store it, ask for
+  the list again when you need it.
+- Anything TOPS does not know about a hotel is `null` (or empty), for example a hotel without a
+  description yet. Content is maintained in the Hotels module of TOPS2.
 
 ## b2bGetPricesProxy
 

@@ -11,10 +11,57 @@ export interface B2bMarket {
   currency: string;
 }
 
-export interface B2bHotel {
+/** What TOPS knows about a hotel (partners/{id}.hotelDetails and hotelInfo). Texts are HTML. */
+export interface B2bHotelContent {
+  starRating: number | null;
+  region: string | null;
+  description: string | null;
+  cancellationPolicy: string | null;
+  checkInOutPolicy: string | null;
+  isGolfHotel: boolean;
+  // Empty / null unless it is a golf hotel
+  golfIncluded: string[];
+  golfExcluded: string[];
+  golfPdf: { name: string; size: number; url: string } | null;
+}
+
+export interface B2bHotel extends B2bHotelContent {
   externalHotelId: string;
   name: string;
   markets: B2bMarket[];
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
+const textList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string' && !!t.trim()) : [];
+
+export const NO_HOTEL_CONTENT: B2bHotelContent = {
+  starRating: null,
+  region: null,
+  description: null,
+  cancellationPolicy: null,
+  checkInOutPolicy: null,
+  isGolfHotel: false,
+  golfIncluded: [],
+  golfExcluded: [],
+  golfPdf: null,
+};
+
+/** `partner` is the hotel's partner document data; `golfPdf` its PDF's download details. */
+export function toHotelContent(partner: any, golfPdf: B2bHotelContent['golfPdf']): B2bHotelContent {
+  const d = partner?.hotelDetails ?? {};
+  const isGolfHotel = d.isGolfHotel === true;
+  return {
+    starRating: typeof partner?.hotelInfo?.starRating === 'number' ? partner.hotelInfo.starRating : null,
+    region: text(partner?.hotelInfo?.region),
+    description: text(d.description),
+    cancellationPolicy: text(d.cancellationPolicy),
+    checkInOutPolicy: text(d.checkInOutPolicy),
+    isGolfHotel,
+    golfIncluded: isGolfHotel ? textList(d.golfIncluded) : [],
+    golfExcluded: isGolfHotel ? textList(d.golfExcluded) : [],
+    golfPdf: isGolfHotel ? golfPdf : null,
+  };
 }
 
 export interface B2bNight {
@@ -43,7 +90,11 @@ export interface B2bOffer {
   breakdown: B2bNight[];
 }
 
-export function toHotelsResponse(countries: string[], hotels: any[]) {
+export function toHotelsResponse(
+  countries: string[],
+  hotels: any[],
+  content: Map<string, B2bHotelContent> = new Map(),
+) {
   return {
     version: B2B_API_VERSION,
     countries,
@@ -51,6 +102,7 @@ export function toHotelsResponse(countries: string[], hotels: any[]) {
       (h): B2bHotel => ({
         externalHotelId: String(h.externalHotelId),
         name: h.name,
+        ...(content.get(String(h.externalHotelId)) ?? NO_HOTEL_CONTENT),
         // Each market prices the hotel for one country, in its own currency
         markets: (h.hotelMarkets ?? [])
           .filter((m: any) => m.active !== false)

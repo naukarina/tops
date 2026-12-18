@@ -1,5 +1,6 @@
 import { onCall, onRequest, HttpsError, CallableRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
+import { randomUUID } from 'crypto';
 // --- ADDED ---
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import axios from 'axios';
@@ -12,7 +13,7 @@ import {
   assignSequenceNumber,
 } from './order-number';
 import { createTokenCache } from './kreola-token';
-import { toHotelsResponse, toPricesResponse } from './b2b-response';
+import { B2bHotelContent, toHotelContent, toHotelsResponse, toPricesResponse } from './b2b-response';
 import { isVisibleDoc, mauritiusDate, toPricelistResponse } from './b2b-pricelist';
 import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
@@ -439,15 +440,75 @@ async function getB2bCountries(merchantId: number): Promise<string[]> {
   return [...new Set(codes)].sort();
 }
 
+// Download link of a hotel's PDF in Storage. It carries the file's own access token (the same
+// kind of link the app gets from getDownloadURL), so partners need no Storage access.
+async function golfPdfLink(
+  partner: any,
+  pdf: { path?: string; name?: string; size?: number } | null | undefined,
+): Promise<B2bHotelContent['golfPdf']> {
+  // Only a file in this hotel's own folder
+  if (!pdf?.path || !pdf.path.startsWith(`hotels/${partner.companyId}/${partner.id}/`)) return null;
+  const bucket = admin.storage().bucket();
+  const file = bucket.file(pdf.path);
+  const [metadata] = await file.getMetadata();
+  let token = String(metadata.metadata?.firebaseStorageDownloadTokens ?? '').split(',')[0];
+  if (!token) {
+    token = randomUUID();
+    await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: token } });
+  }
+  return {
+    name: pdf.name ?? 'golf.pdf',
+    size: Number(pdf.size) || Number(metadata.size) || 0,
+    url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(pdf.path)}?alt=media&token=${token}`,
+  };
+}
+
+// TOPS content of the merchant's hotels: Kreola's externalHotelId is the TOPS hotel partner id.
+// A hotel TOPS does not know (or that is hidden or in another company) just has no content.
+async function loadHotelContent(
+  tourOperatorId: string,
+  hotels: any[],
+): Promise<Map<string, B2bHotelContent>> {
+  const content = new Map<string, B2bHotelContent>();
+  try {
+    const db = admin.firestore();
+    const ids = [...new Set(hotels.map((h) => String(h.externalHotelId ?? '')).filter(Boolean))];
+    const companyId = (await db.collection('partners').doc(tourOperatorId).get()).get('companyId');
+
+    for (let i = 0; i < ids.length; i += 100) {
+      const docs = await db.getAll(...ids.slice(i, i + 100).map((id) => db.collection('partners').doc(id)));
+      for (const doc of docs) {
+        const data = doc.data();
+        if (!data || data.type !== 'HOTEL' || !isVisibleDoc(data)) continue;
+        if (companyId && data.companyId !== companyId) continue;
+        const partner = { ...data, id: doc.id };
+        let pdf: B2bHotelContent['golfPdf'] = null;
+        if (data.hotelDetails?.isGolfHotel === true) {
+          try {
+            pdf = await golfPdfLink(partner, data.hotelDetails.golfPdf);
+          } catch (error: any) {
+            console.error('B2B golf PDF error:', doc.id, error.message);
+          }
+        }
+        content.set(doc.id, toHotelContent(partner, pdf));
+      }
+    }
+  } catch (error: any) {
+    // The hotel list itself still works without the TOPS content
+    console.error('B2B hotel content error:', error.message);
+  }
+  return content;
+}
+
 export const b2bGetHotelsProxy = onCall(b2bOpts, async (request) => {
-  const { merchantId } = await getB2bBinding(request);
+  const { merchantId, externalMerchantId } = await getB2bBinding(request);
   await enforceRateLimit(request.auth!.uid, 'hotels', B2B_HOTEL_LIMITS);
   try {
     const [hotels, countries] = await Promise.all([
       getB2bHotels(merchantId),
       getB2bCountries(merchantId),
     ]);
-    return toHotelsResponse(countries, hotels);
+    return toHotelsResponse(countries, hotels, await loadHotelContent(externalMerchantId, hotels));
   } catch (error: any) {
     console.error('B2B Hotels Error:', error.response?.data || error.message);
     throw new HttpsError('internal', error.response?.statusText || 'API Error');

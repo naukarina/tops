@@ -1,0 +1,220 @@
+<app-edit-page [title]="isEditMode ? 'Edit Hotel' : 'Create Hotel'">
+    <div form-fields>
+        <form [formGroup]="form" (ngSubmit)="onSubmit()">
+            <mat-slide-toggle formControlName="isActive" class="mb-3">Is Active</mat-slide-toggle>
+
+            <mat-form-field appearance="outline">
+                <mat-label>Name</mat-label>
+                <input matInput formControlName="name" required />
+            </mat-form-field>
+
+            <div formGroupName="hotelInfo">
+                <div class="section-header">
+                    <h4>Hotel Information</h4>
+                </div>
+                <div class="form-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Star Rating</mat-label>
+                        <mat-select formControlName="starRating">
+                            @for (rating of starRatings; track rating) {
+                            <mat-option [value]="rating">{{ rating }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Region</mat-label>
+                        <mat-select formControlName="region">
+                            @for (region of regions; track region) {
+                            <mat-option [value]="region">{{ region }}</mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Zone</mat-label>
+                        <input matInput formControlName="zone" placeholder="e.g. North 5">
+                        <mat-hint>Sent to the Kreola hotel API (destination search)</mat-hint>
+                    </mat-form-field>
+                </div>
+            </div>
+
+            <hr>
+            <div formGroupName="hotelDetails">
+                <div class="section-header">
+                    <h4>Description and policies</h4>
+                </div>
+                <app-rich-text-editor label="Hotel description" formControlName="description"
+                    placeholder="Describe the hotel"></app-rich-text-editor>
+                <app-rich-text-editor label="Cancellation policy" formControlName="cancellationPolicy"
+                    placeholder="Cancellation conditions"></app-rich-text-editor>
+                <app-rich-text-editor label="Check-in / check-out policy" formControlName="checkInOutPolicy"
+                    placeholder="Check-in and check-out times and conditions"></app-rich-text-editor>
+
+                <hr>
+                <div class="section-header">
+                    <h4>Golf</h4>
+                </div>
+                <mat-slide-toggle formControlName="isGolfHotel" class="mb-3">Golf hotel</mat-slide-toggle>
+
+                @if (isGolfHotel) {
+                <div class="form-row golf-lists">
+                    <div class="item-list">
+                        <h5>Included</h5>
+                        @for (item of golfIncluded.controls; track item; let i = $index) {
+                        <div class="item-row">
+                            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                                <input matInput [formControl]="item" placeholder="e.g. Unlimited green fees" />
+                            </mat-form-field>
+                            <button mat-icon-button type="button" title="Remove"
+                                (click)="removeListItem(golfIncluded, i)">
+                                <mat-icon>close</mat-icon>
+                            </button>
+                        </div>
+                        }
+                        <button mat-button type="button" (click)="addListItem(golfIncluded)">
+                            <mat-icon>add</mat-icon> Add included item
+                        </button>
+                    </div>
+
+                    <div class="item-list">
+                        <h5>Excluded</h5>
+                        @for (item of golfExcluded.controls; track item; let i = $index) {
+                        <div class="item-row">
+                            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                                <input matInput [formControl]="item" placeholder="e.g. Caddie" />
+                            </mat-form-field>
+                            <button mat-icon-button type="button" title="Remove"
+                                (click)="removeListItem(golfExcluded, i)">
+                                <mat-icon>close</mat-icon>
+                            </button>
+                        </div>
+                        }
+                        <button mat-button type="button" (click)="addListItem(golfExcluded)">
+                            <mat-icon>add</mat-icon> Add excluded item
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pdf-row">
+                    <h5>Golf PDF</h5>
+                    @if (pdfName) {
+                    <div class="pdf-file">
+                        <mat-icon>picture_as_pdf</mat-icon>
+                        <span>{{ pdfName }}</span>
+                        @if (pendingPdf) {
+                        <span class="pdf-hint">will be uploaded when you save</span>
+                        } @else {
+                        <button mat-button type="button" (click)="openStoredPdf()">Open</button>
+                        }
+                        <button mat-button type="button" color="warn" (click)="removePdf()">Remove</button>
+                    </div>
+                    }
+                    <input #pdfInput type="file" accept="application/pdf" hidden (change)="onPdfSelected($event)">
+                    <button mat-stroked-button type="button" (click)="pdfInput.click()">
+                        <mat-icon>upload_file</mat-icon>
+                        {{ pdfName ? 'Replace PDF' : 'Upload PDF' }}
+                    </button>
+                    <span class="pdf-hint">PDF, up to 10 MB</span>
+                </div>
+                }
+            </div>
+
+            <hr>
+            <div formGroupName="contactInfo">
+                <div class="section-header">
+                    <h4>Contact Information</h4>
+                </div>
+                <mat-form-field appearance="outline">
+                    <mat-label>Email</mat-label>
+                    <input matInput formControlName="email" type="email" />
+                </mat-form-field>
+                <div class="form-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Telephone</mat-label>
+                        <input matInput formControlName="tel" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Telephone 2</mat-label>
+                        <input matInput formControlName="tel2" />
+                    </mat-form-field>
+                </div>
+                <mat-form-field appearance="outline">
+                    <mat-label>Address</mat-label>
+                    <input matInput formControlName="address" />
+                </mat-form-field>
+                <div class="form-row">
+                    <mat-form-field appearance="outline">
+                        <mat-label>Zip</mat-label>
+                        <input matInput formControlName="zip" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                        <mat-label>Town</mat-label>
+                        <input matInput formControlName="town" />
+                    </mat-form-field>
+                </div>
+                <app-searchable-select label="Country" formControlName="country" [options]="countries"
+                    [searchable]="true"></app-searchable-select>
+            </div>
+            <hr>
+            <div formGroupName="taxinfo">
+                <div class="section-header">
+                    <h4>Tax Information</h4>
+                </div>
+                <mat-form-field appearance="outline">
+                    <mat-label>BRN</mat-label>
+                    <input matInput formControlName="brn" />
+                </mat-form-field>
+                <mat-slide-toggle formControlName="isVatRegistered">Is VAT Registered</mat-slide-toggle>
+                @if (form.get('taxinfo.isVatRegistered')?.value) {
+                <mat-form-field appearance="outline" class="mt-3">
+                    <mat-label>VAT Number</mat-label>
+                    <input matInput formControlName="vatNumber" />
+                </mat-form-field>
+                }
+            </div>
+            <hr>
+
+            <mat-form-field appearance="outline">
+                <mat-label>Currency</mat-label>
+                <mat-select formControlName="currencyName" required>
+                    @for (currency of currencies; track currency) {
+                    <mat-option [value]="currency">{{ currency }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+
+            <app-searchable-select label="Contract Countries" formControlName="contractCountries" [options]="countries"
+                [multiple]="true" [searchable]="true"></app-searchable-select>
+
+            @if ((subDmcs$ | async)?.length) {
+            <mat-form-field appearance="outline">
+                <mat-label>Sub-DMC</mat-label>
+                <mat-select formControlName="subDmc">
+                    @for (subDmc of subDmcs$ | async; track subDmc) {
+                    <mat-option [value]="subDmc">{{ subDmc }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+            }
+
+            <mat-form-field appearance="outline">
+                <mat-label>Remarks</mat-label>
+                <textarea matInput formControlName="remarks"></textarea>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+                <mat-label>API Code</mat-label>
+                <input matInput formControlName="apiCode" />
+            </mat-form-field>
+        </form>
+    </div>
+    <div form-actions>
+        <button mat-stroked-button color="warn" type="button" routerLink="/hotels" class="me-2">
+            <mat-icon>cancel</mat-icon>
+            <span>Cancel</span>
+        </button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="!form.valid || saving" (click)="onSubmit()">
+            <mat-icon>save</mat-icon>
+            <span>{{ saving ? 'Saving…' : 'Save' }}</span>
+        </button>
+    </div>
+</app-edit-page>

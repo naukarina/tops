@@ -9,6 +9,26 @@ export enum PartnerType {
   SALES_REP = 'SALES_REP',
 }
 
+/** The golf programme PDF of a hotel, stored in Firebase Storage. */
+export interface HotelGolfPdf {
+  path: string; // hotels/{companyId}/{hotelId}/...
+  name: string; // the file name as uploaded
+  size: number; // bytes
+  uploadedAt: Date | { toDate(): Date }; // a Timestamp once stored
+}
+
+/** Descriptive content of a HOTEL partner. The three texts are HTML from the rich text editor. */
+export interface HotelDetails {
+  description: string;
+  cancellationPolicy: string;
+  checkInOutPolicy: string;
+  isGolfHotel: boolean;
+  // Only shown and used for golf hotels
+  golfIncluded: string[];
+  golfExcluded: string[];
+  golfPdf: HotelGolfPdf | null;
+}
+
 export interface Partner extends BaseDocument {
   name: string;
   type: PartnerType;
@@ -35,6 +55,8 @@ export interface Partner extends BaseDocument {
     // Finer area used by the Kreola hotel API and its destination search, e.g. "North 5", "Reunion".
     zone?: string | null;
   };
+  // Own top-level field: the partner screen saves hotelInfo as a whole and must not wipe these.
+  hotelDetails?: HotelDetails | null;
   isActive: boolean;
   companyId: string; // Assigned automatically based on the user creating the partner
   subDmc?: string;

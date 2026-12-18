@@ -80,6 +80,30 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'hotels',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Hotels' },
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/hotels/hotel-list/hotel-list').then((m) => m.HotelListComponent),
+      },
+      {
+        path: 'new',
+        loadComponent: () =>
+          import('./features/hotels/hotel-edit/hotel-edit').then((m) => m.HotelEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        loadComponent: () =>
+          import('./features/hotels/hotel-edit/hotel-edit').then((m) => m.HotelEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
+  {
     path: 'guests',
     canActivate: [authGuard],
     data: { breadcrumb: 'Guests' },

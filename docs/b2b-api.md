@@ -1,6 +1,6 @@
 # TOPS2 B2B API (version 1)
 
-Two Firebase callable functions for B2B partner accounts.
+Three Firebase callable functions for B2B partner accounts.
 
 - Project: `kreola-tops-new`, region: `us-central1`
 - Sign in with TOPS2's Firebase Auth, then call through the same Firebase app.
@@ -100,19 +100,65 @@ Request:
 - Fields without a value are `null`. `country` and `currency` can be `null` too.
 - No availability: `markets` is empty, or its `offers` are.
 
+## b2bGetPricelistProxy
+
+The partner's own pricelists for transfers, excursions and other services, in one list. Filter by
+`category` in the portal. Only products on the partner's pricelists appear, with the partner's
+prices. Request: `{}`
+
+```json
+{
+  "version": 1,
+  "tourOperatorId": "abc123",
+  "pricelists": [
+    {
+      "id": "pl1",
+      "name": "2027 EUR",
+      "currency": "EUR",
+      "periods": [
+        {
+          "validFrom": "2027-01-01",
+          "validTo": "2027-12-31",
+          "items": [
+            {
+              "productId": "p1",
+              "name": "Airport transfer",
+              "category": "AIRPORT TRANSFER",
+              "unitType": "ADULT",
+              "transferType": "PRIVATE",
+              "vehicleCategory": "Sedan",
+              "price": 25
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- A partner can have several pricelists, for example one per currency. Use the pricelist of the
+  currency the user works in, and the period that covers the service date.
+- `category` is one of `AIRPORT TRANSFER`, `INTER HOTEL TRANSFER`, `EXCURSION TRANSFER`,
+  `EXCURSION`, `CAR RENTAL`, `RODRIGUES`, `SHUTTLE`, `WEDDING`, `ELSE`.
+- `unitType` is `ADULT`, `CHILD`, `INFANT` or `UNIT` (the price is per that unit);
+  `transferType` is `SIC` or `PRIVATE`. Both can be `null`.
+- Dates are in Mauritius time. Periods that have ended are not returned. No pricelist means
+  `pricelists` is empty.
+
 ## Errors
 
 | Code | Meaning |
 |---|---|
 | `functions/unauthenticated` | Not signed in |
-| `functions/permission-denied` | Not an active B2B account, or the hotel is not the partner's |
+| `functions/permission-denied` | Not an active B2B account, the hotel is not the partner's, or the partner has no pricelist access |
 | `functions/invalid-argument` | Missing fields, or more than 5 rooms or 6 guests per room |
 | `functions/resource-exhausted` | Rate limit reached; show the message, do not retry automatically |
 | `functions/internal` | Kreola could not be reached or returned an error |
 
 ## Limits
 
-Per user: 30 price searches per minute and 1,000 per day (UTC), 10 hotel list requests per minute.
+Per user: 30 price searches per minute and 1,000 per day (UTC), 10 hotel list and 10 pricelist requests per minute.
 
 ## Changes
 

@@ -13,6 +13,7 @@ import {
 } from './order-number';
 import { createTokenCache } from './kreola-token';
 import { toHotelsResponse, toPricesResponse } from './b2b-response';
+import { isVisibleDoc, mauritiusDate, toPricelistResponse } from './b2b-pricelist';
 import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
 // --- END ADD ---
@@ -406,6 +407,7 @@ const B2B_PRICE_LIMITS: Limit[] = [
   { max: 30, windowMs: MINUTE_MS },
   { max: 1000, windowMs: DAY_MS },
 ];
+const B2B_PRICELIST_LIMITS: Limit[] = [{ max: 10, windowMs: MINUTE_MS }];
 const B2B_MAX_ROOMS = 5;
 const B2B_MAX_GUESTS_PER_ROOM = 6;
 const b2bOpts = { ...kreolaOpts, maxInstances: 5 };
@@ -503,6 +505,54 @@ export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
     if (error instanceof HttpsError) throw error;
     console.error('B2B Prices Error:', error.response?.data || error.message);
     throw new HttpsError('internal', error.response?.statusText || 'API Error');
+  }
+});
+
+// The partner's own pricelists (transfers, excursions...). A B2B account's merchant is the TOPS
+// tour operator (externalMerchantId = partner id), whose pricelists are listed in tourOperatorIds.
+export const b2bGetPricelistProxy = onCall(b2bOpts, async (request) => {
+  const { externalMerchantId } = await getB2bBinding(request);
+  await enforceRateLimit(request.auth!.uid, 'pricelist', B2B_PRICELIST_LIMITS);
+
+  try {
+    const db = admin.firestore();
+    const tourOperator = await db.collection('partners').doc(externalMerchantId).get();
+    const to = tourOperator.data();
+    if (!to || to.type !== 'TOUR_OPERATOR' || to.isActive === false || !isVisibleDoc(to)) {
+      throw new HttpsError('permission-denied', 'No pricelist for this partner.');
+    }
+
+    const snap = await db
+      .collection('pricelists')
+      .where('tourOperatorIds', 'array-contains', externalMerchantId)
+      .get();
+    // Same company as the tour operator
+    const pricelists = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }) as any)
+      .filter((p) => p.companyId === to.companyId);
+
+    const productIds = [
+      ...new Set(
+        pricelists.flatMap((p) =>
+          (p.periods ?? []).flatMap((per: any) =>
+            (per.pricelistProducts ?? []).map((pp: any) => pp.baseProductId as string),
+          ),
+        ),
+      ),
+    ].filter(Boolean);
+    const products = new Map<string, any>();
+    if (productIds.length) {
+      const docs = await db.getAll(...productIds.map((id) => db.collection('products').doc(id)));
+      docs.forEach((d) => {
+        if (d.exists && d.get('companyId') === to.companyId) products.set(d.id, d.data());
+      });
+    }
+
+    return toPricelistResponse(externalMerchantId, pricelists, products, mauritiusDate(new Date())!);
+  } catch (error: any) {
+    if (error instanceof HttpsError) throw error;
+    console.error('B2B Pricelist Error:', error.message);
+    throw new HttpsError('internal', 'Could not load the pricelist.');
   }
 });
 

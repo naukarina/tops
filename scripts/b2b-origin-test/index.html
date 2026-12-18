@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>B2B origin test</title>
+<!-- Stands in for the B2B portal: another origin signing in to TOPS2 and calling the B2B
+     functions (docs/b2b-api.md). Serve this folder over http; it does not work from file://. -->
+<style>
+  body { font-family: sans-serif; max-width: 800px; margin: 24px auto; padding: 0 16px; }
+  input { margin: 0 8px 8px 0; padding: 6px; }
+  pre { background: #f4f4f4; padding: 12px; overflow: auto; white-space: pre-wrap; }
+</style>
+
+<h1>B2B origin test</h1>
+<form id="form">
+  <input id="email" type="email" placeholder="B2B test account email" required />
+  <input id="password" type="password" placeholder="Password" required />
+  <br />
+  <label>Check-in <input id="start" type="date" required /></label>
+  <label>Check-out <input id="end" type="date" required /></label>
+  <button>Run test</button>
+</form>
+<pre id="log"></pre>
+
+<script type="module">
+  import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+  import { getAuth, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+  import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
+
+  // TOPS2 web config (public)
+  const app = initializeApp(
+    {
+      apiKey: 'AIzaSyCCGM7UwGg9D7NGRm31-72QFaBRvT7yPTI',
+      authDomain: 'kreola-tops-new.firebaseapp.com',
+      projectId: 'kreola-tops-new',
+      appId: '1:121945248569:web:e078cb33abde50e3ffcee8',
+    },
+    'tops2',
+  );
+
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => ($('log').textContent += text + '\n');
+  const call = async (name, data) => (await httpsCallable(getFunctions(app), name)(data)).data;
+
+  $('form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    $('log').textContent = `Origin: ${location.origin}\n`;
+    let step = 'Sign in';
+    try {
+      await signInWithEmailAndPassword(getAuth(app), $('email').value, $('password').value);
+      log('OK  Signed in');
+
+      step = 'b2bGetHotelsProxy';
+      const { version, countries, hotels } = await call('b2bGetHotelsProxy', {});
+      log(`OK  Hotels (version ${version}): ${hotels.length}, countries: ${countries.join(', ')}`);
+      hotels.forEach((h) => log(`      ${h.externalHotelId}  ${h.name}`));
+      if (!hotels.length) return;
+
+      const search = {
+        startDate: $('start').value,
+        endDate: $('end').value,
+        roomCandidates: [{ id: 1, paxes: [{ id: 1, age: 30 }, { id: 2, age: 30 }] }],
+      };
+
+      step = 'b2bGetPricesProxy';
+      const prices = await call('b2bGetPricesProxy', { ...search, externalHotelId: hotels[0].externalHotelId });
+      log(`OK  Prices for ${hotels[0].name}:`);
+      prices.markets.forEach((m) => {
+        const cheapest = m.offers.length ? Math.min(...m.offers.map((o) => o.price)) : '-';
+        log(`      ${m.country} ${m.currency}: ${m.offers.length} offers, from ${cheapest}`);
+      });
+
+      step = 'b2bGetPricelistProxy';
+      const list = await call('b2bGetPricelistProxy', {});
+      log(`OK  Pricelists (version ${list.version}): ${list.pricelists.length}`);
+      list.pricelists.forEach((pl) =>
+        log(`      ${pl.name} ${pl.currency}: ${pl.periods.map((p) => `${p.validFrom}..${p.validTo} (${p.items.length} items)`).join(', ')}`),
+      );
+
+      // A hotel that is not the partner's must be refused
+      step = 'Foreign hotel check';
+      try {
+        await call('b2bGetPricesProxy', { ...search, externalHotelId: 'not-my-hotel' });
+        log('FAIL  A foreign hotel was NOT refused');
+      } catch (error) {
+        if (error.code !== 'functions/permission-denied') throw error;
+        log('OK  Foreign hotel refused');
+      }
+    } catch (error) {
+      log(`FAIL  ${step}: ${error.code ?? ''} ${error.message}`);
+    }
+  });
+</script>

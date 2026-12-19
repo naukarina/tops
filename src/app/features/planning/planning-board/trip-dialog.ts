@@ -106,7 +106,7 @@ export type TripDialogResult = TripDetails;
     `.trip-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; min-width: min(560px, 80vw); }
      .full, .hint { grid-column: 1 / -1; }
      .hint { margin: 0 0 12px; color: #5f6368; }
-     .conflicts { margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: #fff3e0; color: #e65100; }`,
+     .conflicts { margin-top: 8px; padding: 8px 12px; border-radius: var(--tz-radius-md); background: #fff3e0; color: #e65100; }`,
   ],
 })
 export class TripDialogComponent {

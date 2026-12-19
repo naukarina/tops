@@ -67,7 +67,7 @@ export interface SuggestDialogData {
      .title { font-size: 14px; }
      .rows { margin-top: 2px; }
      .row { font-size: 12px; color: #5f6368; }
-     .pax { margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: #e8eaf6; color: #283593; font-size: 12px; }
+     .pax { margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: var(--tz-blue); color: var(--tz-blue-ink); font-size: 12px; }
      .pax.over { background: #ffebee; color: #b71c1c; }
      .tag { margin-left: 6px; padding: 1px 8px; border-radius: 10px; background: #f3e5f5; color: #4a148c; font-size: 12px; }`,
   ],

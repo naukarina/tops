@@ -1,0 +1,100 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--tz-shadow-raised);
+
+  &:focus-within {
+    outline: 2px solid var(--tz-deep);
+  }
+}
+
+.search-icon {
+  flex: none;
+  color: var(--tz-deep);
+}
+
+input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tz-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+
+  &::placeholder {
+    color: #5a6372;
+    opacity: 1;
+  }
+}
+
+.clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tz-deep);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--tz-mint-soft);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tz-deep);
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  line-height: 1.35;
+}
+
+.option-name {
+  font-weight: 500;
+}
+
+.option-detail {
+  color: #5a6372;
+  font-size: 12px;
+}
+
+.status {
+  min-height: 36px;
+  color: #5a6372;
+  font-size: 12px;
+
+  // Material fades disabled options too much to read this hint.
+  ::ng-deep .mdc-list-item__primary-text {
+    color: inherit;
+    opacity: 1;
+  }
+}

@@ -125,7 +125,9 @@ export class GuestPickerComponent implements ControlValueAccessor, OnInit {
       });
   }
 
-  onType(text: string): void {
+  onType(text: string | Guest): void {
+    // Picking an option also reports the guest itself here: onPick handles that.
+    if (text && typeof text !== 'string') return;
     this.query = text ?? '';
     this.typed$.next(this.query);
   }

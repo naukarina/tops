@@ -10,13 +10,14 @@ import { AccommodationService } from '../accommodations/services/accommodation.s
 import { Accommodation } from '../accommodations/models/accommodation.model';
 import { TurnoverReportComponent } from './turnover-report/turnover-report';
 
-// Dataviz reference palette (light mode, validated against the white card surface).
-// Blue/orange are categorical slots 1-2 and identify Confirmed/Quotation everywhere
-// on this page; cancelled stays neutral gray. Chrome colors per the palette's ink roles.
+// Periwinkle and pink of the TIZAN theme (src/_theme.scss); the pair was checked for colour-blind
+// readers. They identify Confirmed/Quotation everywhere on this page; cancelled stays neutral
+// gray. The pink is pale on white, so its bars get an outline.
 const VIZ = {
-  confirmed: '#2a78d6',
-  quotation: '#eb6834',
-  cancelled: '#898781',
+  confirmed: '#809bce',
+  quotation: '#eac4d5',
+  quotationOutline: '#b2638a',
+  cancelled: '#c5cad3',
   muted: '#898781',
   grid: '#e1e0d9',
   surface: '#ffffff',
@@ -206,16 +207,16 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
               backgroundColor: VIZ.confirmed,
               borderColor: VIZ.surface,
               borderWidth: 2,
-              borderRadius: 4,
+              borderRadius: 6,
               maxBarThickness: 28,
             },
             {
               label: 'Quotation',
               data: quotation,
               backgroundColor: VIZ.quotation,
-              borderColor: VIZ.surface,
-              borderWidth: 2,
-              borderRadius: 4,
+              borderColor: VIZ.quotationOutline,
+              borderWidth: 1,
+              borderRadius: 6,
               maxBarThickness: 28,
             },
           ],
@@ -279,7 +280,7 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
               label: 'Booking value',
               data: top.map(([, v]) => v),
               backgroundColor: VIZ.confirmed,
-              borderRadius: 4,
+              borderRadius: 6,
               maxBarThickness: 20,
             },
           ],

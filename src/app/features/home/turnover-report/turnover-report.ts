@@ -22,7 +22,7 @@ import {
 } from '../../reservations/models/reservation.model';
 
 // Same palette as the rest of the dashboard: one hue for magnitude.
-const VIZ = { bar: '#2a78d6', muted: '#898781', grid: '#e1e0d9', ink: '#52514e' };
+const VIZ = { bar: '#809bce', muted: '#898781', grid: '#e1e0d9', ink: '#52514e' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const NO_COUNTRY = 'No country';
 
@@ -264,7 +264,7 @@ export class TurnoverReportComponent implements OnInit, AfterViewInit, OnDestroy
             label: 'Turnover',
             data: this.monthTotals.map((v) => Math.round(v)),
             backgroundColor: VIZ.bar,
-            borderRadius: 4,
+            borderRadius: 8,
             maxBarThickness: 32,
           },
         ],

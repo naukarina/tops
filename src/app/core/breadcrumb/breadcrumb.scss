@@ -2,12 +2,9 @@
   display: flex;
   align-items: center;
   list-style: none;
-  padding: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem 0.25rem;
   margin: 0;
-  background-color: #f4f7fa;
-  border-top-right-radius: 4px;
-  border-top-left-radius: 4px;
-  border-bottom: 1px solid #dcdcdc;
+  background-color: var(--tz-page);
 }
 
 .breadcrumb-item {
@@ -16,17 +13,17 @@
   font-size: 14px;
 
   a {
-    color: #007bff;
+    color: var(--tz-deep);
     text-decoration: none;
     padding: 0 0.5rem;
 
     &.disabled {
-      color: #6c757d;
+      color: #4f5a6b;
       pointer-events: none;
     }
   }
 }
 
 .breadcrumb-separator {
-  color: #6c757d;
+  color: #4f5a6b;
 }

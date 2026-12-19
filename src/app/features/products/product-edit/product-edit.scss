@@ -1,9 +1,9 @@
 .profitability-table-container {
   margin-top: 1rem;
   margin-bottom: 2rem;
-  border-radius: 8px;
+  border-radius: var(--tz-radius-lg);
   overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--tz-shadow-soft);
   border: 1px solid #e0e0e0;
 }
 
@@ -19,8 +19,8 @@
   }
 
   thead {
-    background-color: #3f51b5; // Primary Color Purple
-    color: white;
+    background-color: var(--tz-mint);
+    color: var(--tz-ink);
 
     th {
       font-weight: 500;
@@ -42,14 +42,14 @@
   }
 
   .sub-total-row {
-    background-color: #f8f9fa;
+    background-color: var(--tz-page);
     font-weight: 500;
     border-top: 2px solid #e0e0e0;
   }
 
   .section-divider {
-    background-color: #e8eaf6;
-    color: #3f51b5;
+    background-color: var(--tz-mint-soft);
+    color: var(--tz-deep);
     font-weight: 500;
     font-size: 0.8rem;
     padding-top: 6px;
@@ -57,13 +57,13 @@
   }
 
   .total-row {
-    border-top: 2px solid #3f51b5;
+    border-top: 2px solid var(--tz-deep);
     font-weight: 500;
   }
 
   .final-profit-row {
-    background-color: #e8eaf6; /* Light purple tint */
-    color: #3f51b5;
+    background-color: var(--tz-mint-soft);
+    color: var(--tz-deep);
     font-size: 1.1em;
   }
 

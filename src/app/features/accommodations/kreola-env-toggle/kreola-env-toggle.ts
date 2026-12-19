@@ -30,7 +30,7 @@ import { KreolaEnv, KreolaEnvService } from '../services/kreola-env.service';
       gap: 8px;
       padding: 4px 8px 4px 12px;
       border: 1px solid rgba(0, 0, 0, 0.12);
-      border-radius: 8px;
+      border-radius: var(--tz-radius-md);
       background: #fff;
     }
     .env-toggle.is-dev {

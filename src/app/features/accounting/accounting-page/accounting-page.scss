@@ -70,11 +70,11 @@
   }
 
   &.active {
-    border-color: #3f51b5;
+    border-color: var(--tz-deep);
   }
 
   &:hover {
-    box-shadow: 0 2px 6px rgba(16, 24, 40, 0.15);
+    box-shadow: var(--tz-shadow-raised);
   }
 }
 

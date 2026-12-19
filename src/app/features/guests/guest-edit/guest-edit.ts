@@ -2,7 +2,7 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Observable, Subject, firstValueFrom, map } from 'rxjs';
+import { Observable, Subject, firstValueFrom, map, takeUntil } from 'rxjs';
 import { Guest } from '../models/guest.model';
 import { Partner, PartnerType } from '../../../features/partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
@@ -77,21 +77,31 @@ export class GuestEditComponent implements OnInit, OnDestroy {
       );
   }
 
-  async ngOnInit(): Promise<void> {
-    this.guestId = this.route.snapshot.paramMap.get('id');
-    this.isEditMode = !!this.guestId;
-
+  ngOnInit(): void {
     // --- USE UTILITY TO CREATE FORM ---
     this.guestForm = createGuestForm(this.fb);
 
     // --- REMOVED valueChanges listeners (moved to GuestFormComponent),
     //     including the tour-operator-name sync. ---
 
-    if (this.isEditMode && this.guestId) {
+    // Going from one guest to another (header search) keeps this page and only changes the id.
+    this.route.paramMap
+      .pipe(takeUntil(this._onDestroy))
+      .subscribe((params) => this.load(params.get('id')));
+  }
+
+  private async load(id: string | null): Promise<void> {
+    this.guestId = id;
+    this.isEditMode = !!id;
+    // Nothing of the previous guest may stay in the form (the empty form also blocks Save).
+    this.guestForm.reset();
+
+    if (id) {
       const [guestData, hotels] = await Promise.all([
-        firstValueFrom(this.guestService.get(this.guestId)),
+        firstValueFrom(this.guestService.get(id)),
         firstValueFrom(this.hotels$),
       ]);
+      if (this.guestId !== id) return; // another guest was opened meanwhile
 
       if (guestData) {
         // --- USE UTILITY TO GET PATCH VALUE ---

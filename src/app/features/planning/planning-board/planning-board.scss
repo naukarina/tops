@@ -34,7 +34,7 @@
   gap: 8px;
   margin: 0.5rem 1.5rem;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   background: #fff3e0;
   color: #e65100;
 }
@@ -76,7 +76,7 @@
   gap: 4px;
   margin-top: 6px;
   padding: 2px 4px;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   background: #eef0fb;
 }
 
@@ -90,7 +90,7 @@
 .group-count {
   padding-right: 8px;
   font-size: 12px;
-  color: #3f51b5;
+  color: var(--tz-deep);
   white-space: nowrap;
 }
 
@@ -100,7 +100,7 @@
   gap: 8px;
   margin: 0.5rem 1.5rem 0;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   background: #ffebee;
   color: #b71c1c;
 }
@@ -108,7 +108,7 @@
 .unassigned {
   margin: 0.5rem 1.5rem 0;
   padding: 6px 12px 8px;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   background: #fff8e1;
 }
 
@@ -175,14 +175,14 @@
   align-items: flex-start;
   padding: 8px 10px;
   border: 1px solid #e0e0e0;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   cursor: pointer;
   background: #fff;
 }
 
 .res-card.selected {
-  border-color: #3f51b5;
-  background: #f5f7ff;
+  border-color: var(--tz-deep);
+  background: var(--tz-mint-soft);
 }
 
 .res-main {
@@ -213,8 +213,8 @@
 }
 
 .trip-card {
-  border: 1px solid #c5cae9;
-  border-radius: 8px;
+  border: 1px solid var(--tz-mint);
+  border-radius: var(--tz-radius-md);
   padding: 10px 12px;
   background: #fff;
 }
@@ -244,8 +244,8 @@
   margin-left: 6px;
   padding: 1px 8px;
   border-radius: 10px;
-  background: #e8eaf6;
-  color: #283593;
+  background: var(--tz-blue);
+  color: var(--tz-blue-ink);
 }
 
 .pax.over {
@@ -283,7 +283,7 @@
   width: 22px;
   text-align: center;
   font-weight: 500;
-  color: #3f51b5;
+  color: var(--tz-deep);
 }
 
 .pickup {
@@ -327,11 +327,11 @@
 
 .res-row:hover,
 .stop-row:hover {
-  background: #fafbff;
+  background: var(--tz-mint-soft);
 }
 
 .res-row.selected {
-  background: #e8eaf6;
+  background: var(--tz-mint-pale);
 }
 
 .stop-row {
@@ -512,13 +512,13 @@
 .drop-list.stops {
   gap: 0;
   margin-top: 4px;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
 }
 
 .drop-hint {
   padding: 12px;
-  border: 1px dashed #c5cae9;
-  border-radius: 6px;
+  border: 1px dashed var(--tz-mint);
+  border-radius: var(--tz-radius-md);
   text-align: center;
 }
 
@@ -530,7 +530,7 @@
 // The preview is rendered in <body>, outside this component's styles.
 ::ng-deep .cdk-drag-preview {
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   background: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
@@ -546,7 +546,7 @@
 }
 
 .drop-list.cdk-drop-list-receiving {
-  outline: 2px dashed #3f51b5;
+  outline: 2px dashed var(--tz-deep);
   outline-offset: 2px;
 }
 

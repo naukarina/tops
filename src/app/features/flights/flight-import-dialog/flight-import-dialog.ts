@@ -71,7 +71,7 @@ import { ParseResult, parseFlightSchedule } from '../utils/flight-schedule-parse
      .error { color: #b71c1c; }
      .season { width: 260px; margin-top: 12px; display: block; }
      .summary { margin: 8px 0; font-size: 14px; }
-     .warnings { margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: #fff3e0; color: #e65100; font-size: 12px; max-height: 160px; overflow: auto; }
+     .warnings { margin: 8px 0; padding: 6px 10px; border-radius: var(--tz-radius-md); background: #fff3e0; color: #e65100; font-size: 12px; max-height: 160px; overflow: auto; }
      table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: min(560px, 80vw); }
      th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #eee; }`,
   ],

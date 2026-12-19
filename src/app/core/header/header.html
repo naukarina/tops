@@ -1,27 +1,55 @@
-<mat-toolbar color="primary">
-    <button mat-icon-button (click)="onToggleSidenav()">
+<mat-toolbar class="header">
+    <button mat-icon-button class="menu-toggle" type="button" aria-label="Show or hide the side menu"
+        matTooltip="Show or hide menu" (click)="onToggleSidenav()">
         <mat-icon>menu</mat-icon>
     </button>
-    <span>TOPS</span>
-    <span class="spacer"></span>
 
-    @if (userProfile$ | async; as user) {
-    <div class="user-info">
-        <span>{{ user.displayName }}</span>
-        <button mat-icon-button [matMenuTriggerFor]="userMenu" class="user-avatar">
-            <mat-icon>account_circle</mat-icon>
-        </button>
-        <mat-menu #userMenu="matMenu" xPosition="before">
-            <div class="user-menu-header">
-                <h3>{{ user.displayName }}</h3>
-                <p class="mat-body-2">{{ user.email }}</p>
-            </div>
-            <mat-divider></mat-divider>
-            <button mat-menu-item (click)="logout()">
-                <mat-icon>exit_to_app</mat-icon>
-                <span>Logout</span>
-            </button>
-        </mat-menu>
+    <a class="brand" routerLink="/" aria-label="TIZAN, go to home page">
+        <mat-icon class="brand-mark" aria-hidden="true">emoji_food_beverage</mat-icon>
+        <span class="brand-name">TIZAN</span>
+    </a>
+
+    @if (user$ | async; as user) {
+    @if (user.organisation) {
+    <span class="organisation" [title]="user.organisation">{{ user.organisation }}</span>
+    }
+
+    <div class="search-slot">
+        <ng-container *appHasAccess="['guests', 'user']">
+            @defer (on idle) {
+            <app-guest-search></app-guest-search>
+            }
+        </ng-container>
     </div>
+
+    <button class="user-button" type="button" [matMenuTriggerFor]="userMenu" #trigger="matMenuTrigger"
+        [class.open]="trigger.menuOpen" [attr.aria-label]="'Account menu for ' + user.name">
+        <span class="avatar" aria-hidden="true">{{ user.initials }}</span>
+        <span class="user-text">
+            <span class="user-name">{{ user.name }}</span>
+            @if (user.role) {
+            <span class="user-role">{{ user.role }}</span>
+            }
+        </span>
+        <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+    </button>
+
+    <mat-menu #userMenu="matMenu" xPosition="before">
+        <div class="account-card">
+            <span class="avatar avatar-large" aria-hidden="true">{{ user.initials }}</span>
+            <div class="account-text">
+                <div class="account-name">{{ user.name }}</div>
+                <div class="account-detail">{{ user.email }}</div>
+                @if (user.organisation) {
+                <div class="account-detail">{{ user.organisation }}</div>
+                }
+            </div>
+        </div>
+        <mat-divider></mat-divider>
+        <button mat-menu-item (click)="logout()">
+            <mat-icon>logout</mat-icon>
+            <span>Log out</span>
+        </button>
+    </mat-menu>
     }
 </mat-toolbar>

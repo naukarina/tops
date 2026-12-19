@@ -1,0 +1,30 @@
+<div class="search" #box matAutocompleteOrigin #origin="matAutocompleteOrigin">
+    <mat-icon class="search-icon" aria-hidden="true">search</mat-icon>
+    <input #input type="text" [ngModel]="query" (ngModelChange)="onType($event)" (focus)="fitPanel(box)" [matAutocomplete]="auto"
+        [matAutocompleteConnectedTo]="origin" placeholder="Search guests" aria-label="Search guests by name or file ref"
+        autocomplete="off" spellcheck="false" />
+    @if (query) {
+    <button type="button" class="clear" aria-label="Clear search" (click)="clear(); input.focus()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+    }
+</div>
+
+<mat-autocomplete #auto="matAutocomplete" autoActiveFirstOption hideSingleSelectionIndicator [panelWidth]="panelWidth"
+    [displayWith]="noText" (optionSelected)="onPick($event)">
+    @if (status) {
+    <mat-option disabled class="status">{{ status }}</mat-option>
+    }
+    @for (guest of results; track guest.id) {
+    <mat-option [value]="guest">
+        <span class="option">
+            <span class="option-name">{{ guest.name }}</span>
+            <span class="option-detail">
+                {{ guest.tourOperatorName }}
+                @if (guest.fileRef) { · {{ guest.fileRef }} }
+                @if (guest.arrivalDate) { · arr. {{ guest.arrivalDate.toDate() | date: 'dd/MM/yyyy' }} }
+            </span>
+        </span>
+    </mat-option>
+    }
+</mat-autocomplete>

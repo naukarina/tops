@@ -62,7 +62,7 @@
   width: 150px;
   height: 110px;
   border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 6px;
+  border-radius: var(--tz-radius-md);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -98,5 +98,5 @@
   border-radius: 4px;
   font-size: 11px;
   color: #fff;
-  background: #1976d2;
+  background: var(--tz-deep);
 }

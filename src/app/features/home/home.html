@@ -20,8 +20,9 @@
     <!-- Stat tiles -->
     <div class="row">
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile">
+            <mat-card class="stat-tile tile-periwinkle">
                 <mat-card-content>
+                    <mat-icon class="stat-icon" aria-hidden="true">hotel</mat-icon>
                     <p class="stat-label">Bookings</p>
                     <p class="stat-value">{{ stats.total | number:'1.0-0' }}</p>
                     <p class="stat-sub">{{ stats.cancelled | number:'1.0-0' }} cancelled</p>
@@ -29,26 +30,29 @@
             </mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile">
+            <mat-card class="stat-tile tile-mint">
                 <mat-card-content>
+                    <mat-icon class="stat-icon" aria-hidden="true">task_alt</mat-icon>
                     <p class="stat-label">Confirmed value</p>
-                    <p class="stat-value">{{ currency }} {{ stats.confirmedValue | number:'1.0-0' }}</p>
+                    <p class="stat-value"><span class="stat-unit">{{ currency }}</span> {{ stats.confirmedValue | number:'1.0-0' }}</p>
                     <p class="stat-sub">{{ stats.confirmed | number:'1.0-0' }} confirmed bookings</p>
                 </mat-card-content>
             </mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile">
+            <mat-card class="stat-tile tile-pink">
                 <mat-card-content>
+                    <mat-icon class="stat-icon" aria-hidden="true">request_quote</mat-icon>
                     <p class="stat-label">Quotation pipeline</p>
-                    <p class="stat-value">{{ currency }} {{ stats.pipelineValue | number:'1.0-0' }}</p>
+                    <p class="stat-value"><span class="stat-unit">{{ currency }}</span> {{ stats.pipelineValue | number:'1.0-0' }}</p>
                     <p class="stat-sub">{{ stats.quotations | number:'1.0-0' }} open quotations</p>
                 </mat-card-content>
             </mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile">
+            <mat-card class="stat-tile tile-blue">
                 <mat-card-content>
+                    <mat-icon class="stat-icon" aria-hidden="true">event_available</mat-icon>
                     <p class="stat-label">Check-ins next 30 days</p>
                     <p class="stat-value">{{ stats.upcoming | number:'1.0-0' }}</p>
                     <p class="stat-sub">excluding cancelled</p>

@@ -1,0 +1,204 @@
+// The TIZAN look: five pastels (periwinkle, blue, mint, pale mint, pink).
+// Pastels are for surfaces; text, icons and outlines use --tz-deep or an --tz-*ink tone so
+// they stay readable. Component styles use the --tz-* variables below.
+@use '@angular/material' as mat;
+
+:root {
+  --tz-periwinkle: #809bce; // main buttons, brand mark
+  --tz-blue: #95b8d1; // neutral count and type chips
+  --tz-mint: #b8e0d2; // header
+  --tz-mint-pale: #d6eadf; // selected items, table headers
+  --tz-pink: #eac4d5; // accent buttons, avatar
+
+  // Derived: lighter tints and readable dark tones
+  --tz-page: #f4f9f6;
+  --tz-mint-soft: #ebf5f0;
+  --tz-deep: #3d5688;
+  --tz-ink: #1f2d4d;
+  --tz-blue-ink: #1f2d4d;
+  --tz-pink-ink: #5c2a42;
+
+  // Shape and depth: round corners and wide, faint, blue-tinted shadows
+  --tz-radius-md: 12px; // buttons, fields, inner panels
+  --tz-radius-lg: 20px; // cards
+  --tz-shadow-soft: 0 1px 2px rgba(61, 86, 136, 0.06), 0 8px 24px rgba(61, 86, 136, 0.1);
+  --tz-shadow-raised: 0 1px 2px rgba(61, 86, 136, 0.14), 0 4px 12px rgba(61, 86, 136, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  --tz-shadow-pop: 0 2px 6px rgba(31, 45, 77, 0.08), 0 16px 40px rgba(31, 45, 77, 0.18);
+
+  // Bootstrap links
+  --bs-link-color: var(--tz-deep);
+  --bs-link-color-rgb: 61, 86, 136;
+  --bs-link-hover-color: var(--tz-ink);
+  --bs-link-hover-color-rgb: 31, 45, 77;
+}
+
+$on-light: rgba(0, 0, 0, 0.87);
+$contrast: (
+  50: $on-light,
+  100: $on-light,
+  200: $on-light,
+  300: $on-light,
+  400: $on-light,
+  500: #fff,
+  600: #fff,
+  700: #fff,
+  800: #fff,
+  900: #fff,
+  A100: $on-light,
+  A200: $on-light,
+  A400: #fff,
+  A700: #fff,
+);
+
+$periwinkle: (
+  50: #edf1f9,
+  100: #d3dcef,
+  200: #b3c2e3,
+  300: #9aaed9,
+  400: #809bce,
+  500: #3d5688,
+  600: #364d7a,
+  700: #2e426a,
+  800: #1f2d4d,
+  900: #141e35,
+  A100: #d3dcef,
+  A200: #809bce,
+  A400: #3d5688,
+  A700: #1f2d4d,
+  contrast: $contrast,
+);
+
+$pink: (
+  50: #fbf2f6,
+  100: #eac4d5,
+  200: #dda6bf,
+  300: #cc84a6,
+  400: #b2638a,
+  500: #8f3f66,
+  600: #80385b,
+  700: #6f304f,
+  800: #5c2a42,
+  900: #401c2d,
+  A100: #eac4d5,
+  A200: #dda6bf,
+  A400: #8f3f66,
+  A700: #5c2a42,
+  contrast: $contrast,
+);
+
+$theme: mat.m2-define-light-theme(
+  (
+    color: (
+      primary: mat.m2-define-palette($periwinkle),
+      accent: mat.m2-define-palette($pink),
+    ),
+    typography: mat.m2-define-typography-config(),
+    density: 0,
+  )
+);
+
+@include mat.elevation-classes();
+@include mat.app-background();
+@include mat.all-component-themes($theme);
+@include mat.typography-hierarchy($theme);
+
+// Filled buttons: pastel with dark text, instead of the deep tone with white text.
+@mixin pastel-buttons($color, $container, $ink) {
+  .mat-mdc-unelevated-button.mat-#{$color},
+  .mat-mdc-raised-button.mat-#{$color} {
+    --mat-button-filled-container-color: #{$container};
+    --mat-button-filled-label-text-color: #{$ink};
+    --mat-button-filled-state-layer-color: #{$ink};
+    --mat-button-protected-container-color: #{$container};
+    --mat-button-protected-label-text-color: #{$ink};
+    --mat-button-protected-state-layer-color: #{$ink};
+  }
+
+  .mat-mdc-fab.mat-#{$color},
+  .mat-mdc-mini-fab.mat-#{$color} {
+    --mat-fab-container-color: #{$container};
+    --mat-fab-foreground-color: #{$ink};
+    --mat-fab-small-container-color: #{$container};
+    --mat-fab-small-foreground-color: #{$ink};
+  }
+}
+
+@include pastel-buttons(primary, var(--tz-periwinkle), var(--tz-ink));
+@include pastel-buttons(accent, var(--tz-pink), var(--tz-pink-ink));
+
+// Page area around and below the content.
+html {
+  --mat-sidenav-content-background-color: var(--tz-page);
+}
+
+// "On" is blue: Material's default (the accent) would make ticked boxes look like errors.
+html,
+.mat-mdc-list-option.mat-accent {
+  @each $state in ('', 'focus-', 'hover-', 'pressed-') {
+    --mat-checkbox-selected-#{$state}icon-color: var(--tz-deep);
+  }
+  @each $state in (focus, hover, pressed) {
+    --mat-checkbox-selected-#{$state}-state-layer-color: var(--tz-deep);
+  }
+}
+
+.mat-mdc-slide-toggle.mat-accent {
+  @each $state in ('', 'focus-', 'hover-', 'pressed-') {
+    --mat-slide-toggle-selected-#{$state}handle-color: var(--tz-deep);
+    --mat-slide-toggle-selected-#{$state}track-color: var(--tz-periwinkle);
+  }
+  @each $state in (focus, hover, pressed) {
+    --mat-slide-toggle-selected-#{$state}-state-layer-color: var(--tz-deep);
+  }
+}
+
+.mat-mdc-radio-button.mat-accent {
+  --mat-radio-checked-ripple-color: var(--tz-deep);
+  @each $state in ('', 'focus-', 'hover-', 'pressed-') {
+    --mat-radio-selected-#{$state}icon-color: var(--tz-deep);
+  }
+}
+
+// Corners and shadows of Material components.
+html {
+  --mat-card-elevated-container-shape: var(--tz-radius-lg);
+  --mat-card-elevated-container-elevation: var(--tz-shadow-soft);
+  --mat-card-outlined-container-shape: var(--tz-radius-lg);
+
+  --mat-button-filled-container-shape: var(--tz-radius-md);
+  --mat-button-outlined-container-shape: var(--tz-radius-md);
+  --mat-button-protected-container-shape: var(--tz-radius-md);
+  --mat-button-text-container-shape: var(--tz-radius-md);
+  --mat-button-protected-container-elevation-shadow: var(--tz-shadow-raised);
+  --mat-button-protected-hover-container-elevation-shadow: var(--tz-shadow-raised);
+  --mat-button-protected-focus-container-elevation-shadow: var(--tz-shadow-raised);
+  --mat-button-protected-pressed-container-elevation-shadow: var(--tz-shadow-soft);
+  --mat-button-toggle-shape: var(--tz-radius-md);
+  --mat-button-toggle-legacy-shape: var(--tz-radius-md);
+
+  --mat-form-field-outlined-container-shape: var(--tz-radius-md);
+  --mat-form-field-filled-container-shape: var(--tz-radius-md);
+
+  --mat-menu-container-shape: 16px;
+  --mat-menu-container-elevation-shadow: var(--tz-shadow-pop);
+  --mat-autocomplete-container-shape: 16px;
+  --mat-autocomplete-container-elevation-shadow: var(--tz-shadow-pop);
+  --mat-select-container-elevation-shadow: var(--tz-shadow-pop);
+  --mat-datepicker-calendar-container-shape: var(--tz-radius-lg);
+  --mat-datepicker-calendar-container-elevation-shadow: var(--tz-shadow-pop);
+  --mat-dialog-container-shape: 24px;
+  --mat-dialog-container-elevation-shadow: var(--tz-shadow-pop);
+  --mat-expansion-container-shape: 16px;
+  --mat-expansion-container-elevation-shadow: var(--tz-shadow-soft);
+  --mat-snack-bar-container-shape: var(--tz-radius-md);
+}
+
+// The select panel has no shape variable; the repeated class outranks Material's own rule.
+div.cdk-overlay-pane .mat-mdc-select-panel.mat-mdc-select-panel {
+  border-radius: 16px;
+}
+
+.mat-mdc-unelevated-button:not(:disabled) {
+  box-shadow: var(--tz-shadow-raised);
+}

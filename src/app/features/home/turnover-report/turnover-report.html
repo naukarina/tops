@@ -24,28 +24,32 @@
     <!-- KPI tiles -->
     <div class="row">
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile"><mat-card-content>
+            <mat-card class="stat-tile tile-periwinkle"><mat-card-content>
+                <mat-icon class="stat-icon" aria-hidden="true">payments</mat-icon>
                 <p class="stat-label">Turnover</p>
-                <p class="stat-value">{{ currency }} {{ kpi.turnover | number:'1.0-0' }}</p>
+                <p class="stat-value"><span class="stat-unit">{{ currency }}</span> {{ kpi.turnover | number:'1.0-0' }}</p>
                 <p class="stat-sub">{{ year }}, all tour operators</p>
             </mat-card-content></mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile"><mat-card-content>
+            <mat-card class="stat-tile tile-mint"><mat-card-content>
+                <mat-icon class="stat-icon" aria-hidden="true">airport_shuttle</mat-icon>
                 <p class="stat-label">Services</p>
                 <p class="stat-value">{{ kpi.services | number:'1.0-0' }}</p>
                 <p class="stat-sub">transfers, excursions, stays</p>
             </mat-card-content></mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile"><mat-card-content>
+            <mat-card class="stat-tile tile-pink"><mat-card-content>
+                <mat-icon class="stat-icon" aria-hidden="true">folder_open</mat-icon>
                 <p class="stat-label">Files</p>
                 <p class="stat-value">{{ kpi.files | number:'1.0-0' }}</p>
                 <p class="stat-sub">sales orders with a service in {{ year }}</p>
             </mat-card-content></mat-card>
         </div>
         <div class="col-lg-3 col-md-6 mb-4">
-            <mat-card class="stat-tile"><mat-card-content>
+            <mat-card class="stat-tile tile-blue"><mat-card-content>
+                <mat-icon class="stat-icon" aria-hidden="true">travel_explore</mat-icon>
                 <p class="stat-label">Tour operators</p>
                 <p class="stat-value">{{ kpi.tourOperators | number:'1.0-0' }}</p>
                 <p class="stat-sub">in {{ countries.length | number:'1.0-0' }} countries</p>

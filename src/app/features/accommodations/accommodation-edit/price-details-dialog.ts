@@ -129,7 +129,7 @@ export interface PriceDetailsData {
         font-weight: 600;
         font-size: 0.85rem;
         padding: 0.35rem 0.75rem;
-        border-radius: 6px;
+        border-radius: var(--tz-radius-md);
         white-space: nowrap;
       }
       .original-price {

@@ -2,14 +2,14 @@
   display: flex;
   justify-content: center;
   padding: 2rem;
-  background-color: #f4f7fa;
+  background-color: var(--tz-page);
 }
 
 mat-card {
   width: 100%;
   max-width: 600px;
-  border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  border-radius: var(--tz-radius-lg);
+  box-shadow: var(--tz-shadow-soft);
 }
 
 mat-card-header {

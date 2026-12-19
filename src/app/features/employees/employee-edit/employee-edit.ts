@@ -60,14 +60,14 @@ import { EmployeeService } from '../services/employee.service';
             </mat-form-field>
           </div>
           <mat-form-field appearance="outline" class="w-100">
-            <mat-label>TOPS account</mat-label>
+            <mat-label>TIZAN account</mat-label>
             <mat-select formControlName="userId">
               <mat-option [value]="null">No account</mat-option>
               @for (u of users$ | async; track u.id) {
                 <mat-option [value]="u.id">{{ u.displayName }} ({{ u.email }})</mat-option>
               }
             </mat-select>
-            <mat-hint>Only for employees who log in to TOPS</mat-hint>
+            <mat-hint>Only for employees who log in to TIZAN</mat-hint>
           </mat-form-field>
 
           <h3 class="section-title">Addresses</h3>

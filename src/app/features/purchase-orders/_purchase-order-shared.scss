@@ -9,9 +9,9 @@
 
 @mixin po-card {
   padding: 16px 20px;
-  border-radius: 10px;
+  border-radius: var(--tz-radius-lg);
   background: #fff;
-  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  box-shadow: var(--tz-shadow-soft);
 }
 
 @mixin po-lines-table {

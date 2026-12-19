@@ -3,8 +3,8 @@
 }
 
 mat-card {
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    border-radius: var(--tz-radius-lg);
+    box-shadow: var(--tz-shadow-soft);
 }
 
 mat-card-header {
@@ -68,14 +68,14 @@ mat-card-title {
 .stat-tile .stat-label {
     font-size: 13px;
     font-weight: 600;
-    color: #6c757d;
+    color: #4f5a6b;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     margin-bottom: 4px;
 }
 
 .stat-tile .stat-value {
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 600;
     color: #1a1a1a;
     margin-bottom: 2px;
@@ -84,7 +84,7 @@ mat-card-title {
 
 .stat-tile .stat-sub {
     font-size: 13px;
-    color: #6c757d;
+    color: #4f5a6b;
     margin: 0;
 }
 
@@ -123,7 +123,7 @@ mat-card-title {
 
 .share-bar {
     height: 100%;
-    background: #2a78d6;
+    background: #809bce;
     border-radius: 3px;
 }
 
@@ -176,7 +176,7 @@ mat-card-title {
         color: #1a1a1a;
 
         &:hover {
-            background: #f6f8fb;
+            background: var(--tz-mint-soft);
         }
     }
 

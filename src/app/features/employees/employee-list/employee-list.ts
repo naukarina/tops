@@ -45,7 +45,7 @@ export class EmployeeListComponent {
       },
       isSortable: false,
     },
-    { columnDef: 'account', header: 'TOPS account', cell: (e) => (e.userId ? 'Yes' : 'No'), isSortable: true },
+    { columnDef: 'account', header: 'TIZAN account', cell: (e) => (e.userId ? 'Yes' : 'No'), isSortable: true },
     { columnDef: 'isActive', header: 'Active', cell: (e) => (e.isActive === false ? 'No' : 'Yes'), isSortable: true },
   ];
 

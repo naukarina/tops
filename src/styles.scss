@@ -1,4 +1,4 @@
-@import '@angular/material/prebuilt-themes/indigo-pink.css';
+@use './theme';
 
 html,
 body {
@@ -17,11 +17,11 @@ body {
 
   tr.mat-mdc-header-row {
     height: 48px;
-    background-color: #f8f9fa;
+    background-color: var(--tz-mint-pale);
   }
 
   th.mat-mdc-header-cell {
-    color: #6c757d;
+    color: #4f5a6b;
     font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
@@ -35,7 +35,7 @@ body {
     transition: background-color 0.2s ease;
 
     &:hover {
-      background-color: #f1f3f4;
+      background-color: var(--tz-mint-soft);
     }
   }
 
@@ -75,4 +75,45 @@ body {
   .section-header h4 {
     font-size: 16px;
   }
+}
+
+
+// Dashboard figures: a pastel card with a raised icon. Set the colour with tile-*.
+.stat-tile.mat-mdc-card {
+  --tile: var(--tz-blue);
+
+  height: 100%;
+  background-color: color-mix(in srgb, var(--tile) 38%, white);
+
+  &.tile-periwinkle {
+    --tile: var(--tz-periwinkle);
+  }
+  &.tile-mint {
+    --tile: var(--tz-mint);
+  }
+  &.tile-pink {
+    --tile: var(--tz-pink);
+  }
+
+  .stat-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+    background: var(--tile);
+    box-shadow: var(--tz-shadow-raised);
+    color: var(--tz-ink);
+  }
+
+  .stat-unit {
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
+
+// Bootstrap cards: the shadow draws the edge, not a grey line.
+.card {
+  --bs-card-border-color: rgba(61, 86, 136, 0.08);
 }

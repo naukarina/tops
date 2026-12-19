@@ -1,5 +1,5 @@
 :host {
-  --b2b-accent: #3f51b5;
+  --b2b-accent: var(--tz-deep);
   --b2b-border: rgba(0, 0, 0, 0.1);
   --b2b-muted: rgba(0, 0, 0, 0.6);
   display: block;
@@ -37,7 +37,7 @@
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(63, 81, 181, 0.1);
+  background: var(--tz-mint-soft);
   color: var(--b2b-accent);
   font-weight: 500;
 
@@ -52,8 +52,8 @@
   position: relative;
   background: #fff;
   border: 1px solid var(--b2b-border);
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  border-radius: var(--tz-radius-lg);
+  box-shadow: var(--tz-shadow-soft);
   margin-bottom: 16px;
 }
 
@@ -101,7 +101,7 @@
   margin-bottom: 8px;
   background: rgba(0, 0, 0, 0.025);
   border: 1px solid var(--b2b-border);
-  border-radius: 8px;
+  border-radius: var(--tz-radius-md);
 }
 
 .room-label {

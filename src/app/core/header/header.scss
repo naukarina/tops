@@ -1,34 +1,220 @@
-.spacer {
-  flex: 1 1 auto;
-}
+$ink: var(--tz-ink);
+$ink-muted: var(--tz-deep);
+$line: rgba(31, 45, 77, 0.25);
+$hover: rgba(255, 255, 255, 0.45);
 
-.user-info {
-  display: flex;
-  align-items: center;
+.header {
+  --mat-toolbar-container-background-color: var(--tz-mint);
+  --mat-toolbar-container-text-color: #{$ink};
+
+  // The side menu starts 64px from the top (app.scss), on phones too.
+  height: 64px;
+  padding: 0 16px 0 12px;
   gap: 8px;
 }
 
-.user-avatar {
-  width: 40px;
-  height: 40px;
+.menu-toggle {
+  flex: none;
   border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #fff;
+  box-shadow: var(--tz-shadow-raised);
+  color: $ink;
 }
 
-.user-menu-header {
-  padding: 16px;
-  outline: none;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: var(--tz-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
 
-  h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 500;
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  box-shadow: var(--tz-shadow-raised);
+  background: var(--tz-periwinkle);
+  color: $ink;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.brand-name {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.organisation {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 30%;
+  margin-left: 4px;
+  padding-left: 20px;
+  border-left: 1px solid $line;
+  overflow: hidden;
+  color: $ink-muted;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Takes the free width, so the account button stays on the right without a search too.
+.search-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 16px;
+
+  app-guest-search {
+    max-width: 440px;
+    margin: 0 auto;
   }
+}
 
-  p {
-    margin: 0;
-    color: rgba(0, 0, 0, 0.54);
+.user-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 48px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover,
+  &.open {
+    background: $hover;
+  }
+}
+
+.brand:focus-visible,
+.user-button:focus-visible {
+  outline: 2px solid $ink;
+  outline-offset: 1px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  box-shadow: var(--tz-shadow-raised);
+  background: var(--tz-pink);
+  color: var(--tz-pink-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.user-text {
+  display: flex;
+  flex-direction: column;
+  max-width: 200px;
+}
+
+.user-name,
+.user-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.user-role {
+  color: $ink-muted;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: $ink-muted;
+  font-size: 20px;
+  transition: transform 0.15s ease;
+
+  .open & {
+    transform: rotate(180deg);
+  }
+}
+
+// Account menu
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 16px;
+}
+
+.avatar-large {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.account-text {
+  min-width: 0;
+}
+
+.account-name {
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.account-detail {
+  color: #5f6368;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  // The company is still shown in the account menu.
+  .brand-name,
+  .organisation,
+  .user-text,
+  .chevron {
+    display: none;
+  }
+}
+
+@media (max-width: 479px) {
+  .search-slot {
+    padding: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-button,
+  .chevron {
+    transition: none;
   }
 }

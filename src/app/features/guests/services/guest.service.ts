@@ -23,8 +23,13 @@ export class GuestService extends BaseService<Guest> {
    * Uses `searchKeys` (set on every save; old guests: scripts/kreola-import/backfill-guest-search.mjs).
    */
   search(typed: string): Observable<Guest[]> {
+    return this.searchCapped(typed).pipe(map(({ guests }) => guests));
+  }
+
+  /** Same search, telling when the limit was reached: more guests may match than the ones returned. */
+  searchCapped(typed: string): Observable<{ guests: Guest[]; capped: boolean }> {
     const key = searchKeyFor(typed);
-    if (!key) return of([]);
+    if (!key) return of({ guests: [], capped: false });
     return this.authService.userProfileState$.pipe(
       filter((profile) => !!profile?.companyId),
       take(1),
@@ -37,7 +42,10 @@ export class GuestService extends BaseService<Guest> {
         );
         return collectionData(q, { idField: 'id' }) as Observable<Guest[]>;
       }),
-      map((guests) => guests.filter((g) => matchesSearch(typed, g.name, g.fileRef))),
+      map((found) => ({
+        guests: found.filter((g) => matchesSearch(typed, g.name, g.fileRef)),
+        capped: found.length >= SEARCH_LIMIT,
+      })),
     );
   }
 

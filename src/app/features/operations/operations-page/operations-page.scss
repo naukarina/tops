@@ -41,8 +41,8 @@
   flex-wrap: wrap;
   margin: 0 1.5rem 0.75rem;
   padding: 8px 12px;
-  border-radius: 6px;
-  background: #e8eaf6;
+  border-radius: var(--tz-radius-md);
+  background: var(--tz-mint-soft);
 }
 
 .bulk-count {
@@ -117,7 +117,7 @@
 }
 
 .selected-row td {
-  background: #f5f7ff;
+  background: var(--tz-mint-soft);
 }
 
 .cancelled-row td {

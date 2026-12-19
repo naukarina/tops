@@ -25,7 +25,7 @@
     margin: 0;
     font-size: 16px;
     font-weight: 500;
-    color: #3f51b5;
+    color: var(--tz-deep);
   }
 }
 
@@ -36,15 +36,15 @@
   gap: 1rem;
   align-items: center;
 
-  background-color: #f8f9fa;
+  background-color: var(--tz-page);
   border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border-radius: var(--tz-radius-md);
   padding: 1rem;
   margin-bottom: 0.75rem;
   transition: box-shadow 0.2s;
 
   &:hover {
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--tz-shadow-soft);
   }
 
   mat-form-field {

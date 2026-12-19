@@ -25,8 +25,22 @@ app-header {
   }
 
   mat-sidenav-content {
-    border-top-left-radius: 28px;
     background-color: var(--tz-page);
+
+    /* Rounded corner, painted on top and kept in place while the page scrolls.
+       A border-radius on this scrolling area makes Chrome show black behind the corner. */
+    &::before {
+      content: '';
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: block;
+      width: 28px;
+      height: 28px;
+      margin-bottom: -28px;
+      background: radial-gradient(circle at 100% 100%, transparent 27.5px, var(--tz-mint) 28px);
+      pointer-events: none;
+    }
   }
 }
 

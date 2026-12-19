@@ -4,7 +4,8 @@
 @use '@angular/material' as mat;
 
 :root {
-  --tz-periwinkle: #809bce; // main buttons, brand mark
+  --tz-periwinkle: #809bce; // main buttons
+  --tz-yellow: #ffe07a; // brand mark (and public/favicon)
   --tz-blue: #95b8d1; // neutral count and type chips
   --tz-mint: #b8e0d2; // header
   --tz-mint-pale: #d6eadf; // selected items, table headers

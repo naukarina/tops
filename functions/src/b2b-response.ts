@@ -11,6 +11,17 @@ export interface B2bMarket {
   currency: string;
 }
 
+export interface B2bFile {
+  name: string;
+  size: number; // bytes
+  url: string;
+}
+
+export interface B2bPhoto {
+  name: string;
+  url: string;
+}
+
 /** What TOPS knows about a hotel (partners/{id}.hotelDetails and hotelInfo). Texts are HTML. */
 export interface B2bHotelContent {
   starRating: number | null;
@@ -22,7 +33,9 @@ export interface B2bHotelContent {
   // Empty / null unless it is a golf hotel
   golfIncluded: string[];
   golfExcluded: string[];
-  golfPdf: { name: string; size: number; url: string } | null;
+  golfPdf: B2bFile | null;
+  factsheetPdf: B2bFile | null;
+  photos: B2bPhoto[]; // in display order, the first is the main photo
 }
 
 export interface B2bHotel extends B2bHotelContent {
@@ -45,10 +58,15 @@ export const NO_HOTEL_CONTENT: B2bHotelContent = {
   golfIncluded: [],
   golfExcluded: [],
   golfPdf: null,
+  factsheetPdf: null,
+  photos: [],
 };
 
-/** `partner` is the hotel's partner document data; `golfPdf` its PDF's download details. */
-export function toHotelContent(partner: any, golfPdf: B2bHotelContent['golfPdf']): B2bHotelContent {
+/** `partner` is the hotel's partner document data; `files` the download links of its files. */
+export function toHotelContent(
+  partner: any,
+  files: Pick<B2bHotelContent, 'golfPdf' | 'factsheetPdf' | 'photos'>,
+): B2bHotelContent {
   const d = partner?.hotelDetails ?? {};
   const isGolfHotel = d.isGolfHotel === true;
   return {
@@ -60,7 +78,9 @@ export function toHotelContent(partner: any, golfPdf: B2bHotelContent['golfPdf']
     isGolfHotel,
     golfIncluded: isGolfHotel ? textList(d.golfIncluded) : [],
     golfExcluded: isGolfHotel ? textList(d.golfExcluded) : [],
-    golfPdf: isGolfHotel ? golfPdf : null,
+    golfPdf: isGolfHotel ? files.golfPdf : null,
+    factsheetPdf: files.factsheetPdf,
+    photos: files.photos,
   };
 }
 

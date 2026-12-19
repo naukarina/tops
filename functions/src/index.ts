@@ -13,7 +13,7 @@ import {
   assignSequenceNumber,
 } from './order-number';
 import { createTokenCache } from './kreola-token';
-import { B2bHotelContent, toHotelContent, toHotelsResponse, toPricesResponse } from './b2b-response';
+import { B2bFile, B2bHotelContent, toHotelContent, toHotelsResponse, toPricesResponse } from './b2b-response';
 import { isVisibleDoc, mauritiusDate, toPricelistResponse } from './b2b-pricelist';
 import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
@@ -442,14 +442,21 @@ async function getB2bCountries(merchantId: number): Promise<string[]> {
 
 // Download link of a hotel's PDF in Storage. It carries the file's own access token (the same
 // kind of link the app gets from getDownloadURL), so partners need no Storage access.
-async function golfPdfLink(
-  partner: any,
-  pdf: { path?: string; name?: string; size?: number } | null | undefined,
-): Promise<B2bHotelContent['golfPdf']> {
-  // Only a file in this hotel's own folder
-  if (!pdf?.path || !pdf.path.startsWith(`hotels/${partner.companyId}/${partner.id}/`)) return null;
+type StoredHotelFile = { path?: string; name?: string; size?: number; url?: string };
+
+// Only a file in this hotel's own folder
+const isOwnFile = (partner: any, file: StoredHotelFile | null | undefined): file is StoredHotelFile =>
+  !!file?.path && file.path.startsWith(`hotels/${partner.companyId}/${partner.id}/`);
+
+// The link saved with the upload, or for older files one made from the file's token.
+async function hotelFileLink(partner: any, pdf: StoredHotelFile | null | undefined): Promise<B2bFile | null> {
+  if (!isOwnFile(partner, pdf)) return null;
+  if (typeof pdf.url === 'string' && pdf.url) {
+    return { name: pdf.name ?? 'file.pdf', size: Number(pdf.size) || 0, url: pdf.url };
+  }
+  const path = pdf.path!; // isOwnFile checked it
   const bucket = admin.storage().bucket();
-  const file = bucket.file(pdf.path);
+  const file = bucket.file(path);
   const [metadata] = await file.getMetadata();
   let token = String(metadata.metadata?.firebaseStorageDownloadTokens ?? '').split(',')[0];
   if (!token) {
@@ -457,9 +464,9 @@ async function golfPdfLink(
     await file.setMetadata({ metadata: { firebaseStorageDownloadTokens: token } });
   }
   return {
-    name: pdf.name ?? 'golf.pdf',
+    name: pdf.name ?? 'file.pdf',
     size: Number(pdf.size) || Number(metadata.size) || 0,
-    url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(pdf.path)}?alt=media&token=${token}`,
+    url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`,
   };
 }
 
@@ -482,15 +489,26 @@ async function loadHotelContent(
         if (!data || data.type !== 'HOTEL' || !isVisibleDoc(data)) continue;
         if (companyId && data.companyId !== companyId) continue;
         const partner = { ...data, id: doc.id };
-        let pdf: B2bHotelContent['golfPdf'] = null;
-        if (data.hotelDetails?.isGolfHotel === true) {
+        const details = data.hotelDetails ?? {};
+        const link = async (file: StoredHotelFile | null | undefined) => {
           try {
-            pdf = await golfPdfLink(partner, data.hotelDetails.golfPdf);
+            return await hotelFileLink(partner, file);
           } catch (error: any) {
-            console.error('B2B golf PDF error:', doc.id, error.message);
+            console.error('B2B hotel file error:', doc.id, error.message);
+            return null;
           }
-        }
-        content.set(doc.id, toHotelContent(partner, pdf));
+        };
+        content.set(
+          doc.id,
+          toHotelContent(partner, {
+            golfPdf: details.isGolfHotel === true ? await link(details.golfPdf) : null,
+            factsheetPdf: await link(details.factsheetPdf),
+            // Photos keep the link saved with the upload
+            photos: (Array.isArray(details.photos) ? details.photos : [])
+              .filter((p: StoredHotelFile) => isOwnFile(partner, p) && typeof p.url === 'string' && p.url)
+              .map((p: StoredHotelFile) => ({ name: p.name ?? 'photo', url: p.url! })),
+          }),
+        );
       }
     }
   } catch (error: any) {

@@ -38,6 +38,15 @@ Request: `{}`
         "size": 482113,
         "url": "https://firebasestorage.googleapis.com/..."
       },
+      "factsheetPdf": {
+        "name": "fact-sheet.pdf",
+        "size": 210344,
+        "url": "https://firebasestorage.googleapis.com/..."
+      },
+      "photos": [
+        { "name": "pool.jpg", "url": "https://firebasestorage.googleapis.com/..." },
+        { "name": "room.jpg", "url": "https://firebasestorage.googleapis.com/..." }
+      ],
       "markets": [{ "id": 11, "country": "GB", "currency": "GBP" }]
     }
   ]
@@ -53,8 +62,10 @@ that have a market there.
   `NORTH_EAST`, `NORTH_WEST`.
 - `golfIncluded`, `golfExcluded` and `golfPdf` are only filled for golf hotels
   (`isGolfHotel: true`); otherwise they are `[]`, `[]` and `null`. `size` is in bytes.
-- `golfPdf.url` opens the PDF directly. Treat it as the PDF's address: do not store it, ask for
-  the list again when you need it.
+- `factsheetPdf` is the hotel's fact sheet (`null` if there is none). `photos` is the list of
+  hotel photos in display order, the first one being the main photo (`[]` if there are none).
+- `golfPdf.url`, `factsheetPdf.url` and the photo `url`s open the file directly. Treat them as
+  the file's address: do not store them, ask for the list again when you need them.
 - Anything TOPS does not know about a hotel is `null` (or empty), for example a hotel without a
   description yet. Content is maintained in the Hotels module of TOPS2.
 

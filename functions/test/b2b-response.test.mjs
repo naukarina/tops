@@ -28,13 +28,15 @@ describe('B2B responses', () => {
       hotels: [{
         externalHotelId: '7', name: 'Palms',
         starRating: null, region: null, description: null, cancellationPolicy: null, checkInOutPolicy: null,
-        isGolfHotel: false, golfIncluded: [], golfExcluded: [], golfPdf: null,
+        isGolfHotel: false, golfIncluded: [], golfExcluded: [], golfPdf: null, factsheetPdf: null, photos: [],
         markets: [{ id: 1, country: 'GB', currency: 'GBP' }],
       }],
     });
   });
 
   const pdf = { name: 'golf.pdf', size: 10, url: 'https://example.com/golf.pdf' };
+  const factsheet = { name: 'fact.pdf', size: 20, url: 'https://example.com/fact.pdf' };
+  const photos = [{ name: 'a.jpg', url: 'https://example.com/a.jpg' }, { name: 'b.jpg', url: 'https://example.com/b.jpg' }];
   const partner = {
     hotelInfo: { starRating: 5, region: 'NORTH', zone: 'North 5' },
     remarks: 'internal',
@@ -45,19 +47,24 @@ describe('B2B responses', () => {
   };
 
   it('adds the TOPS content of a hotel', () => {
-    const content = toHotelContent(partner, pdf);
+    const content = toHotelContent(partner, { golfPdf: pdf, factsheetPdf: factsheet, photos });
     assert.deepEqual(content, {
       starRating: 5, region: 'NORTH', description: '<p>Nice</p>', cancellationPolicy: null,
       checkInOutPolicy: '<p>14:00</p>', isGolfHotel: true, golfIncluded: ['Green fees'], golfExcluded: ['Caddie'], golfPdf: pdf,
+      factsheetPdf: factsheet, photos,
     });
     const response = toHotelsResponse([], [{ externalHotelId: 7, name: 'Palms', hotelMarkets: [] }], new Map([['7', content]]));
     assert.equal(response.hotels[0].starRating, 5);
     assert.ok(!JSON.stringify(response).match(/internal|North 5/));
   });
 
-  it('gives the golf lists and PDF only for golf hotels', () => {
-    const content = toHotelContent({ ...partner, hotelDetails: { ...partner.hotelDetails, isGolfHotel: false } }, pdf);
+  it('gives the golf lists and PDF only for golf hotels, the fact sheet and photos always', () => {
+    const content = toHotelContent(
+      { ...partner, hotelDetails: { ...partner.hotelDetails, isGolfHotel: false } },
+      { golfPdf: pdf, factsheetPdf: factsheet, photos },
+    );
     assert.deepEqual([content.isGolfHotel, content.golfIncluded, content.golfExcluded, content.golfPdf], [false, [], [], null]);
+    assert.deepEqual([content.factsheetPdf, content.photos], [factsheet, photos]);
   });
 
   it('returns priced offers per market, without fields of the raw response', () => {

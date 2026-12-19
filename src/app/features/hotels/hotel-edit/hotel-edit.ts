@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -19,9 +19,30 @@ import { NotificationService } from '../../../core/services/notification.service
 import { EditPageComponent } from '../../../shared/components/edit-page/edit-page';
 import { RichTextEditorComponent } from '../../../shared/components/rich-text-editor/rich-text-editor';
 import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select';
-import { HotelGolfPdf, Partner, PartnerType } from '../../partners/models/partner.model';
+import { HotelFile, Partner, PartnerType } from '../../partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
-import { HotelFileService, MAX_GOLF_PDF_BYTES } from '../services/hotel-file.service';
+import {
+  HotelFileService,
+  MAX_FILE_BYTES,
+  MAX_PHOTOS,
+  PHOTO_TYPES,
+} from '../services/hotel-file.service';
+
+// A single stored file (a PDF) and what the user changed since loading
+interface FileSlot {
+  stored: HotelFile | null;
+  pending: File | null;
+  removed: boolean;
+}
+
+// One photo in display order: already stored, or newly chosen
+interface PhotoItem {
+  stored: HotelFile | null;
+  file: File | null;
+  preview: string;
+}
+
+const emptySlot = (): FileSlot => ({ stored: null, pending: null, removed: false });
 
 @Component({
   selector: 'app-hotel-edit',
@@ -43,7 +64,7 @@ import { HotelFileService, MAX_GOLF_PDF_BYTES } from '../services/hotel-file.ser
   templateUrl: './hotel-edit.html',
   styleUrl: './hotel-edit.scss',
 })
-export class HotelEditComponent implements OnInit {
+export class HotelEditComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private partnerService = inject(PartnerService);
   private fileService = inject(HotelFileService);
@@ -64,10 +85,12 @@ export class HotelEditComponent implements OnInit {
   private hotelId: string | null = null;
   private companyId = '';
 
-  // Golf PDF: the stored file, and what the user changed since loading
-  storedPdf: HotelGolfPdf | null = null;
-  pendingPdf: File | null = null;
-  pdfRemoved = false;
+  // Files: stored ones, and what the user changed since loading (saved with the hotel)
+  golfPdf = emptySlot();
+  factsheet = emptySlot();
+  photos: PhotoItem[] = [];
+  private removedPhotos: HotelFile[] = [];
+  readonly maxPhotos = MAX_PHOTOS;
 
   form = this.fb.group({
     isActive: this.fb.control(true, { nonNullable: true }),
@@ -143,7 +166,21 @@ export class HotelEditComponent implements OnInit {
       });
       (hotelDetails.golfIncluded ?? []).forEach((t) => this.addListItem(this.golfIncluded, t));
       (hotelDetails.golfExcluded ?? []).forEach((t) => this.addListItem(this.golfExcluded, t));
-      this.storedPdf = hotelDetails.golfPdf ?? null;
+      this.golfPdf.stored = hotelDetails.golfPdf ?? null;
+      this.factsheet.stored = hotelDetails.factsheetPdf ?? null;
+      this.photos = (hotelDetails.photos ?? []).map((stored) => ({
+        stored,
+        file: null,
+        preview: stored.url ?? '',
+      }));
+      this.photos
+        .filter((p) => !p.preview)
+        .forEach((p) =>
+          this.fileService
+            .url(p.stored!.path)
+            .then((url) => (p.preview = url))
+            .catch(() => {}),
+        );
     }
   }
 
@@ -161,40 +198,79 @@ export class HotelEditComponent implements OnInit {
     return list.value.map((t) => t.trim()).filter(Boolean);
   }
 
-  // --- Golf PDF ---
-
-  get pdfName(): string | null {
-    if (this.pendingPdf) return this.pendingPdf.name;
-    return this.pdfRemoved ? null : (this.storedPdf?.name ?? null);
+  ngOnDestroy() {
+    this.photos.forEach((p) => p.file && URL.revokeObjectURL(p.preview));
   }
 
-  onPdfSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = ''; // the same file can be chosen again
+  // --- PDFs (golf programme, fact sheet) ---
+
+  slotName(slot: FileSlot): string | null {
+    if (slot.pending) return slot.pending.name;
+    return slot.removed ? null : (slot.stored?.name ?? null);
+  }
+
+  onPdfSelected(slot: FileSlot, event: Event) {
+    const file = this.chosenFiles(event)[0];
     if (!file) return;
     if (file.type !== 'application/pdf') {
       this.notification.showError('Please choose a PDF file.');
-    } else if (file.size > MAX_GOLF_PDF_BYTES) {
+    } else if (file.size > MAX_FILE_BYTES) {
       this.notification.showError('The PDF is larger than 10 MB.');
     } else {
-      this.pendingPdf = file;
+      slot.pending = file;
     }
   }
 
-  removePdf() {
-    this.pendingPdf = null;
-    this.pdfRemoved = !!this.storedPdf;
+  removePdf(slot: FileSlot) {
+    slot.pending = null;
+    slot.removed = !!slot.stored;
   }
 
-  async openStoredPdf() {
-    if (!this.storedPdf) return;
+  async openStoredPdf(slot: FileSlot) {
+    if (!slot.stored) return;
     try {
-      window.open(await this.fileService.url(this.storedPdf.path), '_blank', 'noopener');
+      window.open(await this.fileService.url(slot.stored.path), '_blank', 'noopener');
     } catch (error) {
       console.error('Could not open the PDF:', error);
       this.notification.showError('Could not open the PDF.');
     }
+  }
+
+  // --- Photos ---
+
+  onPhotosSelected(event: Event) {
+    for (const file of this.chosenFiles(event)) {
+      if (!PHOTO_TYPES[file.type]) {
+        this.notification.showError(`${file.name}: only JPEG, PNG or WebP photos.`);
+      } else if (file.size > MAX_FILE_BYTES) {
+        this.notification.showError(`${file.name} is larger than 10 MB.`);
+      } else if (this.photos.length >= MAX_PHOTOS) {
+        this.notification.showError(`A hotel can have up to ${MAX_PHOTOS} photos.`);
+        break;
+      } else {
+        this.photos.push({ stored: null, file, preview: URL.createObjectURL(file) });
+      }
+    }
+  }
+
+  movePhoto(index: number, by: -1 | 1) {
+    const target = index + by;
+    if (target < 0 || target >= this.photos.length) return;
+    [this.photos[index], this.photos[target]] = [this.photos[target], this.photos[index]];
+  }
+
+  removePhoto(index: number) {
+    const [photo] = this.photos.splice(index, 1);
+    if (photo.file) URL.revokeObjectURL(photo.preview);
+    else if (photo.stored) this.removedPhotos.push(photo.stored);
+  }
+
+  /** The files chosen in a file input; the input is reset so the same file can be chosen again. */
+  private chosenFiles(event: Event): File[] {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    return files;
   }
 
   // --- Save ---
@@ -206,27 +282,41 @@ export class HotelEditComponent implements OnInit {
     // A new hotel gets its id first, so its files can be stored under it
     const newRef = this.hotelId ? null : this.partnerService.newRef();
     const hotelId = this.hotelId ?? newRef!.id;
+    const folder = `hotels/${this.companyId}/${hotelId}`;
 
-    let golfPdf = this.storedPdf;
-    let obsoletePath: string | null = null; // deleted once the hotel is saved
-    let uploadedPath: string | null = null; // deleted again if saving fails
+    const obsolete: string[] = []; // deleted once the hotel is saved
+    const uploaded: string[] = []; // deleted again if saving fails
+
+    const upload = async (file: File, name: string): Promise<HotelFile> => {
+      const path = `${folder}/${name}`;
+      const url = await this.fileService.upload(path, file);
+      uploaded.push(path);
+      return { path, name: file.name, size: file.size, uploadedAt: new Date(), url };
+    };
+
+    const resolvePdf = async (slot: FileSlot, name: string): Promise<HotelFile | null> => {
+      let file = slot.stored;
+      if (slot.removed && file) {
+        obsolete.push(file.path);
+        file = null;
+      }
+      if (slot.pending) {
+        if (file) obsolete.push(file.path);
+        file = await upload(slot.pending, `${name}-${Date.now()}.pdf`);
+      }
+      return file;
+    };
 
     try {
-      if (this.pdfRemoved && golfPdf) {
-        obsoletePath = golfPdf.path;
-        golfPdf = null;
-      }
-      if (this.pendingPdf) {
-        uploadedPath = `hotels/${this.companyId}/${hotelId}/golf-${Date.now()}.pdf`;
-        await this.fileService.upload(uploadedPath, this.pendingPdf);
-        if (golfPdf) obsoletePath = golfPdf.path;
-        golfPdf = {
-          path: uploadedPath,
-          name: this.pendingPdf.name,
-          size: this.pendingPdf.size,
-          uploadedAt: new Date(),
-        };
-      }
+      const golfPdf = await resolvePdf(this.golfPdf, 'golf');
+      const factsheetPdf = await resolvePdf(this.factsheet, 'factsheet');
+      const photos = await Promise.all(
+        this.photos.map(
+          (p, i) =>
+            p.stored ?? upload(p.file!, `photo-${Date.now()}-${i}.${PHOTO_TYPES[p.file!.type]}`),
+        ),
+      );
+      this.removedPhotos.forEach((p) => obsolete.push(p.path));
 
       const { hotelDetails, ...raw } = this.form.getRawValue();
       const hotel = {
@@ -240,6 +330,8 @@ export class HotelEditComponent implements OnInit {
           golfIncluded: this.listValues(this.golfIncluded),
           golfExcluded: this.listValues(this.golfExcluded),
           golfPdf,
+          factsheetPdf,
+          photos,
         },
       } as unknown as Partner;
 
@@ -251,12 +343,12 @@ export class HotelEditComponent implements OnInit {
     } catch (error) {
       console.error('Error saving hotel:', error);
       this.saving = false;
-      if (uploadedPath) this.fileService.remove(uploadedPath).catch(() => {});
+      uploaded.forEach((path) => this.fileService.remove(path).catch(() => {}));
       this.notification.showError('Could not save the hotel.');
       return;
     }
 
-    if (obsoletePath) this.fileService.remove(obsoletePath).catch(() => {});
+    obsolete.forEach((path) => this.fileService.remove(path).catch(() => {}));
     this.notification.showSuccess('Hotel saved.');
     this.router.navigate(['/hotels']);
   }

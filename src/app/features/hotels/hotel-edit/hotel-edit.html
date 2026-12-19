@@ -94,28 +94,49 @@
                     </div>
                 </div>
 
-                <div class="pdf-row">
-                    <h5>Golf PDF</h5>
-                    @if (pdfName) {
-                    <div class="pdf-file">
-                        <mat-icon>picture_as_pdf</mat-icon>
-                        <span>{{ pdfName }}</span>
-                        @if (pendingPdf) {
-                        <span class="pdf-hint">will be uploaded when you save</span>
+                <ng-container *ngTemplateOutlet="pdfSlot; context: { label: 'Golf PDF', slot: golfPdf }"></ng-container>
+                }
+            </div>
+
+            <hr>
+            <div class="section-header">
+                <h4>Fact sheet and photos</h4>
+            </div>
+            <ng-container *ngTemplateOutlet="pdfSlot; context: { label: 'Fact sheet PDF', slot: factsheet }">
+            </ng-container>
+
+            <div class="photos">
+                <h5>Photos <span class="pdf-hint">{{ photos.length }} of {{ maxPhotos }}</span></h5>
+                <div class="photo-grid">
+                    @for (photo of photos; track photo; let i = $index) {
+                    <div class="photo">
+                        @if (photo.preview) {
+                        <img [src]="photo.preview" alt="" />
                         } @else {
-                        <button mat-button type="button" (click)="openStoredPdf()">Open</button>
+                        <mat-icon>image</mat-icon>
                         }
-                        <button mat-button type="button" color="warn" (click)="removePdf()">Remove</button>
+                        <div class="photo-actions">
+                            <button mat-icon-button type="button" title="Move left" [disabled]="i === 0"
+                                (click)="movePhoto(i, -1)"><mat-icon>chevron_left</mat-icon></button>
+                            <button mat-icon-button type="button" title="Remove" (click)="removePhoto(i)">
+                                <mat-icon>delete_outline</mat-icon></button>
+                            <button mat-icon-button type="button" title="Move right"
+                                [disabled]="i === photos.length - 1" (click)="movePhoto(i, 1)">
+                                <mat-icon>chevron_right</mat-icon></button>
+                        </div>
+                        @if (photo.file) {
+                        <span class="photo-new">New</span>
+                        }
                     </div>
                     }
-                    <input #pdfInput type="file" accept="application/pdf" hidden (change)="onPdfSelected($event)">
-                    <button mat-stroked-button type="button" (click)="pdfInput.click()">
-                        <mat-icon>upload_file</mat-icon>
-                        {{ pdfName ? 'Replace PDF' : 'Upload PDF' }}
-                    </button>
-                    <span class="pdf-hint">PDF, up to 10 MB</span>
                 </div>
-                }
+                <input #photoInput type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+                    (change)="onPhotosSelected($event)">
+                <button mat-stroked-button type="button" (click)="photoInput.click()"
+                    [disabled]="photos.length >= maxPhotos">
+                    <mat-icon>add_photo_alternate</mat-icon> Add photos
+                </button>
+                <span class="pdf-hint">JPEG, PNG or WebP, up to 10 MB each. The first photo is the main one.</span>
             </div>
 
             <hr>
@@ -218,3 +239,28 @@
         </button>
     </div>
 </app-edit-page>
+
+<!-- One PDF: shown, replaced or removed here; uploaded when the hotel is saved -->
+<ng-template #pdfSlot let-label="label" let-slot="slot">
+    <div class="pdf-row">
+        <h5>{{ label }}</h5>
+        @if (slotName(slot); as name) {
+        <div class="pdf-file">
+            <mat-icon>picture_as_pdf</mat-icon>
+            <span>{{ name }}</span>
+            @if (slot.pending) {
+            <span class="pdf-hint">will be uploaded when you save</span>
+            } @else {
+            <button mat-button type="button" (click)="openStoredPdf(slot)">Open</button>
+            }
+            <button mat-button type="button" color="warn" (click)="removePdf(slot)">Remove</button>
+        </div>
+        }
+        <input #pdfInput type="file" accept="application/pdf" hidden (change)="onPdfSelected(slot, $event)">
+        <button mat-stroked-button type="button" (click)="pdfInput.click()">
+            <mat-icon>upload_file</mat-icon>
+            {{ slotName(slot) ? 'Replace PDF' : 'Upload PDF' }}
+        </button>
+        <span class="pdf-hint">PDF, up to 10 MB</span>
+    </div>
+</ng-template>

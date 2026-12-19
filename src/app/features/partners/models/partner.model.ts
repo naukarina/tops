@@ -9,13 +9,16 @@ export enum PartnerType {
   SALES_REP = 'SALES_REP',
 }
 
-/** The golf programme PDF of a hotel, stored in Firebase Storage. */
-export interface HotelGolfPdf {
+/** A file of a hotel (PDF or photo) stored in Firebase Storage. */
+export interface HotelFile {
   path: string; // hotels/{companyId}/{hotelId}/...
   name: string; // the file name as uploaded
   size: number; // bytes
   uploadedAt: Date | { toDate(): Date }; // a Timestamp once stored
+  url?: string; // download link, kept from the upload so lists need no Storage call
 }
+
+export type HotelGolfPdf = HotelFile;
 
 /** Descriptive content of a HOTEL partner. The three texts are HTML from the rich text editor. */
 export interface HotelDetails {
@@ -27,6 +30,8 @@ export interface HotelDetails {
   golfIncluded: string[];
   golfExcluded: string[];
   golfPdf: HotelGolfPdf | null;
+  factsheetPdf?: HotelFile | null;
+  photos?: HotelFile[]; // in display order
 }
 
 export interface Partner extends BaseDocument {

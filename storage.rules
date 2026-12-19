@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Hotel files (the golf PDF): hotels/{companyId}/{hotelId}/{file}.
+// Hotel files (golf and fact sheet PDFs, photos): hotels/{companyId}/{hotelId}/{file}.
 // Staff of the company (and the platform admin) read and write; B2B partner accounts and
 // everyone else have no access here: partners get hotel content through Cloud Functions.
 // Reading users/{uid} from here needs the Firebase CLI's one-time permission prompt on deploy.
@@ -22,9 +22,10 @@ service firebase.storage {
 
     match /hotels/{companyId}/{hotelId}/{file} {
       allow read: if isStaffOf(companyId);
-      // Only PDFs, up to 10 MB
+      // PDFs and JPEG / PNG / WebP photos, up to 10 MB each
       allow write: if isStaffOf(companyId)
-        && request.resource.contentType == 'application/pdf'
+        && (request.resource.contentType == 'application/pdf'
+            || request.resource.contentType.matches('image/(jpeg|png|webp)'))
         && request.resource.size <= 10 * 1024 * 1024;
       allow delete: if isStaffOf(companyId);
     }

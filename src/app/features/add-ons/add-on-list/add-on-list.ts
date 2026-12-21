@@ -50,6 +50,7 @@ export class AddOnListComponent {
     'code',
     'partnerName',
     'unitCost',
+    'sellingPrice',
     'qtyRule',
     'reservationTypes',
     'defaultOn',
@@ -72,6 +73,14 @@ export class AddOnListComponent {
       header: 'Unit cost',
       cell: (a) => `${this.baseCurrency} ${(a.unitCost ?? 0).toFixed(2)}`,
       isSortable: true,
+    },
+    {
+      columnDef: 'sellingPrice',
+      header: 'Selling price',
+      cell: (a) =>
+        a.billingProductName
+          ? `Pricelist: ${a.billingProductName}`
+          : `${this.baseCurrency} ${(a.sellingPrice ?? 0).toFixed(2)}${a.chargeByDefault ? ' (charged)' : ''}`,
     },
     {
       columnDef: 'qtyRule',

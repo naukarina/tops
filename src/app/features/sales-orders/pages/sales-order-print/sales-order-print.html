@@ -100,7 +100,7 @@
     }
 </section>
 } @else {
-@for (r of vm.lines; track r.id) {
+@for (r of vm.services; track r.id) {
 <section class="page voucher">
     <ng-container [ngTemplateOutlet]="letterhead" />
     <div class="title-row">
@@ -120,6 +120,7 @@
         @for (c of r.itemChoices ?? []; track c.virtualItemId) {
         @if (c.itemName) { <dt>{{ c.virtualItemName }}</dt><dd>{{ c.itemName }}</dd> }
         }
+        @if (r.addons?.length) { <dt>Add-ons</dt><dd>{{ addOnsLabel(r.addons) }}</dd> }
         @if (r.remarks) { <dt>Remarks</dt><dd>{{ r.remarks }}</dd> }
     </dl>
     @if (vm.order.salesRepName) { <p class="note">Booked with {{ vm.order.salesRepName }}</p> }

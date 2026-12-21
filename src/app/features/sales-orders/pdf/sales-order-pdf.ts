@@ -1,5 +1,6 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import type { UserOptions } from 'jspdf-autotable';
+import { addOnsLabel, withChargedAddOnRows } from '../../add-ons/utils/add-on.util';
 
 import type { Company } from '../../../core/models/company.model';
 import type { Guest } from '../../guests/models/guest.model';
@@ -269,7 +270,8 @@ function drawProforma(w: Writer, data: SalesOrderPdfData): void {
   );
   w.y = top + Math.max(22, 17 + address.length * 4);
 
-  const lines = active(data);
+  // Charged add-ons get their own rows (same total).
+  const lines = withChargedAddOnRows(active(data));
   const num = { halign: 'right' as const };
   const disc = (r: Reservation) => (r.discountPercent ? `${r.discountPercent} %` : '');
   /** Adds a discount column only when a line of the table has one. */
@@ -437,6 +439,7 @@ function drawAirportVoucher(w: Writer, data: SalesOrderPdfData, r: Reservation):
     isArrival ? `From: Airport | To: ${r.toLocation ?? ''}` : `From: ${r.fromLocation ?? ''} | To: Airport`,
     ...(pickup(r) && !isArrival ? [`Pickup time: ${pickup(r)}`] : []),
     `No. of Pax: ${p?.adult ?? 0} Adults | ${p?.child ?? 0} Children | ${p?.infant ?? 0} Infant`,
+    ...(r.addons?.length ? [`Add-ons: ${addOnsLabel(r.addons)}`] : []),
     ...(r.remarks ? ['', `Remarks: ${r.remarks}`] : []),
   ];
   const t = VOUCHER_TEXTS;

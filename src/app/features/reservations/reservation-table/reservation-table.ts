@@ -13,7 +13,6 @@ import {
 } from '../models/reservation.model';
 import { hasPendingChange, isBillable } from '../utils/reservation-change.util';
 import { plannedByLabel } from '../utils/reservation-fulfillment.util';
-import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 
 const PENDING_LABELS: Record<ReservationChangeType, string> = {
   [ReservationChangeType.CREATE]: 'Awaiting confirmation',
@@ -80,7 +79,9 @@ export class ReservationTableComponent {
 
   /** Add-ons for the supplier; not part of the price. */
   addOns(r: Reservation): string {
-    return addOnsLabel(r.addons);
+    return (r.addons ?? [])
+      .map((a) => `${a.qty} × ${a.name}${a.charged ? ` (${(a.totalPrice ?? 0).toFixed(2)})` : ''}`)
+      .join(', ');
   }
 
   displayDate(r: Reservation): Date | null {

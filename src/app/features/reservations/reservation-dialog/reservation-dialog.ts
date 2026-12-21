@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Timestamp } from '@angular/fire/firestore';
 import { BehaviorSubject, Observable, Subject, combineLatest, firstValueFrom, of } from 'rxjs';
 import { catchError, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
@@ -17,7 +18,7 @@ import { Flight } from '../../flights/models/flight.model';
 import { FlightService } from '../../flights/services/flight.service';
 
 import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select';
-import { CurrencyName } from '../../../core/models/currency.model';
+import { CurrencyName, convertFromBase } from '../../../core/models/currency.model';
 import { Partner } from '../../partners/models/partner.model';
 import { Product } from '../../products/models/product.model';
 import { ProductService } from '../../products/services/product.service';
@@ -37,6 +38,8 @@ import { AddOn, AddOnQtyRule } from '../../add-ons/models/add-on.model';
 import { AddOnService } from '../../add-ons/services/add-on.service';
 import {
   AddOnSelection,
+  addOnQty,
+  chargedAddOnsTotal,
   offeredAddOns,
   selectionFor,
   toReservationAddOns,
@@ -78,6 +81,7 @@ const CUSTOM = 'Custom';
     MatDatepickerModule,
     MatIconModule,
     MatSlideToggleModule,
+    MatCheckboxModule,
     MatAutocompleteModule,
     SearchableSelectComponent,
   ],
@@ -218,12 +222,17 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       firstValueFrom(this.currencyService.getAll()),
       firstValueFrom(this.addOnService.getSorted()).catch(() => [] as AddOn[]),
     ]);
-    const current = this.data.reservation?.addons;
-    this.addOns = offeredAddOns(addOns ?? [], this.type, current);
-    this.addOnSelection = selectionFor(this.addOns, current, !this.data.reservation);
     this.allProducts = products ?? [];
     this.pricelists = pricelists ?? [];
     this.currencies = currencies ?? [];
+
+    // After products, pricelists and exchange rates are loaded: the default
+    // add-on prices are converted into the line's currency.
+    const current = this.data.reservation?.addons;
+    this.addOns = offeredAddOns(addOns ?? [], this.type, current);
+    this.addOnSelection = selectionFor(this.addOns, current, !this.data.reservation, (a) =>
+      this.addOnPrice(a),
+    );
 
     const categories = RESERVATION_TYPE_CATEGORIES[this.type];
     this.filteredProducts$.next(
@@ -466,12 +475,68 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
     );
     // null (not []) when there are none, so older lines without add-ons do not show a change
     reservation.addons = addons.length ? addons : null;
+    // Charged add-ons are billed with the line (shown as their own rows on the invoice).
+    reservation.totalPrice = Number((reservation.totalPrice + chargedAddOnsTotal(addons)).toFixed(2));
 
     this.dialogRef.close(reservation);
   }
 
   toggleAddOn(addOn: AddOn, on: boolean): void {
     this.addOnSelection[addOn.id] = { ...this.addOnSelection[addOn.id], on };
+  }
+
+  chargeAddOn(addOn: AddOn, charged: boolean): void {
+    this.addOnSelection[addOn.id] = { ...this.addOnSelection[addOn.id], charged };
+  }
+
+  setAddOnPrice(addOn: AddOn, value: string): void {
+    this.addOnSelection[addOn.id] = { ...this.addOnSelection[addOn.id], unitPrice: Number(value) || 0 };
+  }
+
+  /**
+   * Default selling price of an add-on in the line's currency: the tour
+   * operator's pricelist price of its billing product (or that product's own
+   * price), else the add-on's selling price converted from the base currency.
+   */
+  private addOnPrice(addOn: AddOn): number {
+    if (addOn.billingProductId) {
+      return resolveUnitPrice({
+        productId: addOn.billingProductId,
+        tourOperatorId: this.data.pricingTourOperatorId ?? this.data.tourOperatorId,
+        date: this.form.get('date')!.value,
+        currencyName: this.data.currencyName,
+        baseCurrency: this.companySettings.baseCurrency,
+        pricelists: this.pricelists,
+        products: this.allProducts,
+        currencies: this.currencies,
+      });
+    }
+    return convertFromBase(
+      addOn.sellingPrice ?? 0,
+      this.data.currencyName,
+      this.companySettings.baseCurrency,
+      this.currencies,
+    );
+  }
+
+  /** Quantity of a switched-on add-on with the pax currently in the form. */
+  addOnQtyNow(addOn: AddOn): number {
+    const pax = this.form.getRawValue().pax;
+    return addOnQty(addOn, { pax, qty: this.form.get('qty')!.value || 1 }, this.addOnSelection[addOn.id]?.qty);
+  }
+
+  /** What the tour operator pays for the add-ons ticked "Charge". */
+  get chargedAddOns(): number {
+    return Number(
+      this.addOns
+        .filter((a) => this.addOnSelection[a.id]?.on && this.addOnSelection[a.id]?.charged)
+        .reduce((sum, a) => sum + (this.addOnSelection[a.id].unitPrice || 0) * this.addOnQtyNow(a), 0)
+        .toFixed(2),
+    );
+  }
+
+  get lineTotalWithAddOns(): number {
+    return Number(((this.form.get('totalPrice')!.value || 0) + this.chargedAddOns).toFixed(2));
   }
 
   setAddOnQty(addOn: AddOn, value: string): void {

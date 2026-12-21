@@ -28,21 +28,44 @@ mat-form-field {
 }
 
 .add-ons {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.5rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .add-on {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) 64px 92px minmax(150px, 1fr);
   align-items: center;
   gap: 0.5rem;
-  min-height: 36px;
+  min-height: 40px;
+  padding: 0 6px;
+  border-radius: 6px;
+
+  &.on {
+    background: var(--tz-mint-soft, #f1f8f5);
+  }
 }
 
-.add-on-qty {
-  width: 4em;
-  padding: 2px 4px;
+.add-on-input {
+  padding: 3px 5px;
+  border: 1px solid #c4c7c5;
+  border-radius: 4px;
+  font: inherit;
+
+  &.qty {
+    width: 4em;
+  }
+
+  &.price {
+    width: 6em;
+  }
+}
+
+.add-on-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .add-on-note,
@@ -53,4 +76,10 @@ mat-form-field {
 
 .add-on-hint {
   margin: 0.5rem 0 0;
+}
+
+.line-total {
+  margin-top: 0.5rem;
+  text-align: right;
+  font-size: 14px;
 }

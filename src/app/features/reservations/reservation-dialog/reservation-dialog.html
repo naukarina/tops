@@ -186,25 +186,49 @@
     </mat-form-field>
   </form>
 
-  <!-- Add-ons: for the supplier (planning, airport, purchase order); they do not change the price -->
+  <!-- Add-ons: for the supplier (planning, airport, purchase order); charged ones are added to the line total -->
   @if (addOns.length > 0) {
   <h4 class="section-header">Add-ons</h4>
   <div class="add-ons">
     @for (addOn of addOns; track addOn.id) {
-    <div class="add-on">
-      <mat-slide-toggle color="primary" [checked]="addOnSelection[addOn.id].on"
-        (change)="toggleAddOn(addOn, $event.checked)">
-        {{ addOn.name }}
+    @let sel = addOnSelection[addOn.id];
+    <div class="add-on" [class.on]="sel.on">
+      <mat-slide-toggle color="primary" [checked]="sel.on" (change)="toggleAddOn(addOn, $event.checked)">
+        {{ addOn.name }}@if (!addOn.active) { <span class="add-on-note"> (no longer offered)</span> }
       </mat-slide-toggle>
-      @if (addOn.qtyRule === MANUAL && addOnSelection[addOn.id].on) {
-      <input class="add-on-qty" type="number" min="1" [value]="addOnSelection[addOn.id].qty"
-        (input)="setAddOnQty(addOn, $any($event.target).value)" [attr.aria-label]="'Quantity of ' + addOn.name" />
+      @if (sel.on) {
+      <span class="add-on-qty-cell">
+        @if (addOn.qtyRule === MANUAL) {
+        <input class="add-on-input qty" type="number" min="1" [value]="sel.qty"
+          (input)="setAddOnQty(addOn, $any($event.target).value)" [attr.aria-label]="'Quantity of ' + addOn.name" />
+        } @else {
+        <span class="add-on-note">× {{ addOnQtyNow(addOn) }}</span>
+        }
+      </span>
+      <mat-checkbox [checked]="sel.charged" (change)="chargeAddOn(addOn, $event.checked)">Charge</mat-checkbox>
+      @if (sel.charged) {
+      <span class="add-on-price">
+        <span class="add-on-note">{{ data.currencyName }}</span>
+        <input class="add-on-input price" type="number" min="0" step="0.01" [value]="sel.unitPrice"
+          (input)="setAddOnPrice(addOn, $any($event.target).value)" [attr.aria-label]="'Unit price of ' + addOn.name" />
+        <span class="add-on-note">= {{ (sel.unitPrice || 0) * addOnQtyNow(addOn) | number: '1.2-2' }}</span>
+      </span>
+      } @else {
+      <span class="add-on-note free">free for the tour operator</span>
       }
-      @if (!addOn.active) { <span class="add-on-note">no longer offered</span> }
+      }
     </div>
     }
   </div>
-  <p class="add-on-hint">Add-ons do not change the price. To charge the tour operator, add a separate line.</p>
+  @if (chargedAddOns > 0) {
+  <div class="line-total">
+    Service {{ form.get('totalPrice')?.value | number: '1.2-2' }}
+    + add-ons {{ chargedAddOns | number: '1.2-2' }}
+    = <strong>{{ data.currencyName }} {{ lineTotalWithAddOns | number: '1.2-2' }}</strong>
+  </div>
+  }
+  <p class="add-on-hint">Tick "Charge" to invoice an add-on to the tour operator: it is added to this line and shown
+    as its own row on the invoice.</p>
   }
 </mat-dialog-content>
 

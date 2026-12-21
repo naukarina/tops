@@ -15,6 +15,9 @@ import { NotificationService } from '../../../core/services/notification.service
 import { CompanySettingsService } from '../../../core/services/company-settings.service';
 import { Partner, PartnerType } from '../../partners/models/partner.model';
 import { PartnerService } from '../../partners/services/partner.service';
+import { Product } from '../../products/models/product.model';
+import { ProductService } from '../../products/services/product.service';
+import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select';
 import {
   DISPATCH_TYPES,
   RESERVATION_TYPE_LABELS,
@@ -35,6 +38,7 @@ const SERVICE_SUPPLIER = '';
     ReactiveFormsModule,
     RouterModule,
     EditPageComponent,
+    SearchableSelectComponent,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -48,6 +52,7 @@ export class AddOnEditComponent implements OnInit {
   private fb = inject(FormBuilder);
   private addOnService = inject(AddOnService);
   private partnerService = inject(PartnerService);
+  private productService = inject(ProductService);
   private notificationService = inject(NotificationService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -77,6 +82,10 @@ export class AddOnEditComponent implements OnInit {
       ),
     );
 
+  products$: Observable<Product[]> = this.productService
+    .getAll()
+    .pipe(map((products) => [...products].sort((a, b) => a.name.localeCompare(b.name))));
+
   ngOnInit(): void {
     this.addOnId = this.route.snapshot.paramMap.get('id');
     this.isEditMode = !!this.addOnId;
@@ -92,6 +101,9 @@ export class AddOnEditComponent implements OnInit {
       active: [true],
       order: [0],
       remarks: [null as string | null],
+      sellingPrice: [0, [Validators.min(0)]],
+      chargeByDefault: [false],
+      billingProductId: [null as string | null],
     });
 
     // Suggest a code from the name while the code has not been typed.
@@ -118,6 +130,9 @@ export class AddOnEditComponent implements OnInit {
       active: addOn.active !== false,
       order: addOn.order ?? 0,
       remarks: addOn.remarks ?? null,
+      sellingPrice: addOn.sellingPrice ?? 0,
+      chargeByDefault: !!addOn.chargeByDefault,
+      billingProductId: addOn.billingProductId ?? null,
     });
   }
 
@@ -143,6 +158,8 @@ export class AddOnEditComponent implements OnInit {
 
     const suppliers = await firstValueFrom(this.suppliers$);
     const supplier = suppliers.find((p) => p.id === v.partnerId) ?? null;
+    const products = await firstValueFrom(this.products$);
+    const billingProduct = products.find((p) => p.id === v.billingProductId) ?? null;
 
     const data: Partial<AddOn> = {
       name: v.name.trim(),
@@ -156,6 +173,10 @@ export class AddOnEditComponent implements OnInit {
       active: !!v.active,
       order: Number(v.order) || 0,
       remarks: v.remarks?.trim() || null,
+      sellingPrice: Number(v.sellingPrice) || 0,
+      chargeByDefault: !!v.chargeByDefault,
+      billingProductId: billingProduct?.id ?? null,
+      billingProductName: billingProduct?.name ?? null,
     };
 
     try {

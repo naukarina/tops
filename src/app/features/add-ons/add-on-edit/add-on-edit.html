@@ -68,10 +68,28 @@
                     placeholder="e.g. To charge the tour operator, add the line 'Baby Seat Apt Per Way'"></textarea>
             </mat-form-field>
 
+            <h4 class="section">Charging the tour operator</h4>
             <p class="hint">
-                Add-ons never change the sales order total. When the tour operator pays for one, add a separate
-                line with its selling price on the sales order.
+                Add-ons are free for the tour operator unless "Charge" is ticked on the sales order line. Then the
+                price is added to that line's total and the add-on is invoiced as its own row.
             </p>
+            <div class="form-row">
+                <mat-form-field appearance="outline">
+                    <mat-label>Selling price per unit</mat-label>
+                    <span matTextPrefix>{{ baseCurrency }}&nbsp;</span>
+                    <input matInput type="number" min="0" step="0.01" formControlName="sellingPrice" />
+                    <mat-hint>Converted to the order's currency. Editable on each line.</mat-hint>
+                </mat-form-field>
+                <app-searchable-select label="Price from pricelists (optional product)" formControlName="billingProductId"
+                    [options]="products$" [searchable]="true" optionValue="id" optionText="name">
+                </app-searchable-select>
+            </div>
+            <p class="hint">With a product, the tour operator's pricelist price of that product is used (e.g. "Baby
+                Seat Apt Per Way"); without a pricelist price, the product's own price.</p>
+            <div class="toggles">
+                <mat-slide-toggle formControlName="chargeByDefault" color="primary">Charge the tour operator by
+                    default</mat-slide-toggle>
+            </div>
         </form>
     </div>
     <div form-actions>

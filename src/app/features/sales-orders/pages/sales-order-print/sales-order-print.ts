@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
+import { addOnsLabel, withChargedAddOnRows } from '../../../add-ons/utils/add-on.util';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -66,6 +67,8 @@ export class SalesOrderPrintComponent {
 
   constructor() {}
 
+  readonly addOnsLabel = addOnsLabel;
+
   print(): void {
     window.print();
   }
@@ -83,9 +86,10 @@ export class SalesOrderPrintComponent {
   }
 
   private build(order: SalesOrder, reservations: Reservation[], payments: Payment[], company: Company | null) {
-    const lines = reservations
+    const services = reservations
       .filter((r) => r.status !== ReservationStatus.CANCELLED)
       .sort((a, b) => (this.dateOf(a)?.getTime() ?? 0) - (this.dateOf(b)?.getTime() ?? 0));
+    const lines = withChargedAddOnRows(services);
     const total = round2(lines.reduce((s, r) => s + (r.totalPrice || 0), 0));
     const vat = vatFraction(company);
     const vatAmount = round2(total - total / (1 + vat));
@@ -96,6 +100,7 @@ export class SalesOrderPrintComponent {
       order,
       company,
       lines,
+      services,
       payments: [...payments].sort((a, b) => a.paidAt.toMillis() - b.paidAt.toMillis()),
       total,
       vatPercent: round2(vat * 100),

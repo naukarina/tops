@@ -261,7 +261,7 @@ export interface Reservation extends BaseDocument {
   unitPrice: number; // auto from pricelist, overridable
   priceOverridden: boolean; // true once the user edits the price manually
   discountPercent?: number | null; // e.g. 10 = 10 % off; applied to unitPrice × qty
-  totalPrice: number; // unitPrice × qty × (1 − discount)
+  totalPrice: number; // unitPrice × qty × (1 − discount) + charged add-ons (see addons)
   currencyName: CurrencyName;
 
   // ACCOMMODATION only
@@ -271,8 +271,8 @@ export interface Reservation extends BaseDocument {
   accommodationId: string | null; // optional link to an existing accommodations doc (future)
 
   // Extras for the supplier (water, garland, baby seat…), see features/add-ons.
-  // Shown in planning and at the airport and ordered on purchase orders;
-  // never part of totalPrice.
+  // Shown in planning and at the airport and ordered on purchase orders.
+  // Only add-ons marked charged are billed: their totalPrice is in totalPrice.
   addons?: ReservationAddOn[] | null;
 
   remarks: string | null;

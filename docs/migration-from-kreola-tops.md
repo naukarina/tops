@@ -53,7 +53,7 @@ Status: analysis, December 2026. Nothing is imported yet.
 | `guides` | `guides` | `tel` becomes `phone`; `languages: []` | Same as drivers |
 | `guests-new` | `guests` | `tourOperator` becomes `tourOperatorId`/`tourOperatorName`; `arrival.date`/`departure.date` (strings) become Timestamps; `arrival.toLocation` becomes `arrivalLocation`, `departure.fromLocation` becomes `departureLocation`; `pax` | `apiDetails`, `odoo` and `originType` go to `extensions` |
 | `flights-csv15` | `flights` | Different model (seasonal schedules in TOPS) | Not migrated: import the season schedules again |
-| `addons` | `addons` | | Add-ons module (`features/add-ons`). Kreola `price`/`priceExcl`/`vat` are dropped: add-ons never change the sales order total. Kreola `qtyRule` PER_PAX → PER_PERSON; `onDeparture` → `reservationTypes`. A supplier must be set or the reservation's fulfillment supplier is used. |
+| `addons` | `addons` | | Add-ons module (`features/add-ons`). Kreola `priceExcl` → `sellingPrice` (charged only when ticked on the line). Kreola `qtyRule` PER_PAX → PER_PERSON; `onDeparture` → `reservationTypes`. A supplier must be set or the reservation's fulfillment supplier is used. |
 
 ## 4. Transactions
 

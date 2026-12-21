@@ -16,7 +16,7 @@
       <td mat-cell *matCellDef="let r">
         {{ details(r) }}
         @if (addOns(r); as addOns) {
-        <div class="add-ons" title="Add-ons for the supplier (not part of the price)">+ {{ addOns }}</div>
+        <div class="add-ons" title="Add-ons. Those with an amount are charged and included in the total.">+ {{ addOns }}</div>
         }
       </td>
     </ng-container>

@@ -8,8 +8,8 @@ import { ReservationType } from '../../reservations/models/reservation.model';
  *
  * - shown in Planning (driver sheet too) and on the Airport desk,
  * - ordered from the supplier on the purchase order of the reservation,
- * - never part of the sales order total. When the tour operator must pay for
- *   one, add a separate billing line with its selling price.
+ * - free for the tour operator unless "charged" on the line: then its price
+ *   is added to the line total and invoiced as its own row.
  *
  * For now the list is kept here (Add-ons module). Later it will come from the
  * ATS app via its API; `code` is the key both sides share.
@@ -39,7 +39,14 @@ export interface AddOn extends BaseDocument {
   defaultOn: boolean; // preselected on new service lines
   active: boolean; // inactive add-ons stay on existing reservations but are no longer offered
   order: number;
-  remarks: string | null; // internal note, e.g. "Charge the TO with 'Baby Seat Apt Per Way'"
+  remarks: string | null; // internal note
+
+  // Charging the tour operator
+  sellingPrice: number; // per unit, base currency; used when no pricelist price applies
+  chargeByDefault: boolean; // switched on → charged to the tour operator unless unticked
+  // Optional product whose tour-operator pricelists give the price (e.g. "Baby Seat Apt Per Way")
+  billingProductId: string | null;
+  billingProductName: string | null;
 }
 
 /**
@@ -54,4 +61,9 @@ export interface ReservationAddOn {
   unitCost: number;
   partnerId: string | null; // null: the reservation's fulfillment supplier
   partnerName: string | null;
+
+  // Charged to the tour operator: unitPrice × qty is part of the reservation's totalPrice.
+  charged?: boolean;
+  unitPrice?: number | null; // per unit, in the reservation's currency
+  totalPrice?: number | null; // unitPrice × qty when charged, else 0
 }

@@ -15,6 +15,14 @@ import {
 import { createTokenCache } from './kreola-token';
 import { B2bFile, B2bHotelContent, toHotelContent, toHotelsResponse, toPricesResponse } from './b2b-response';
 import { isVisibleDoc, mauritiusDate, toPricelistResponse } from './b2b-pricelist';
+import {
+  HotelFromPrice,
+  TtlCache,
+  cheapestPerMarket,
+  createLimiter,
+  nightsBetween,
+  toFromPricesResponse,
+} from './b2b-from-prices';
 import { DAY_MS, Limit, MINUTE_MS, consumeRateLimit } from './rate-limit';
 import { PartnerApiError, checkAccess, listHotels, listTourOperators } from './partner-api';
 // --- END ADD ---
@@ -409,6 +417,13 @@ const B2B_PRICE_LIMITS: Limit[] = [
   { max: 1000, windowMs: DAY_MS },
 ];
 const B2B_PRICELIST_LIMITS: Limit[] = [{ max: 10, windowMs: MINUTE_MS }];
+// One "from" price request makes one Kreola call per hotel
+const B2B_FROM_PRICE_LIMITS: Limit[] = [
+  { max: 20, windowMs: MINUTE_MS },
+  { max: 500, windowMs: DAY_MS },
+];
+const B2B_FROM_PRICE_MAX_HOTELS = 100;
+const B2B_FROM_PRICE_MAX_NIGHTS = 60;
 const B2B_MAX_ROOMS = 5;
 const B2B_MAX_GUESTS_PER_ROOM = 6;
 const b2bOpts = { ...kreolaOpts, maxInstances: 5 };
@@ -533,13 +548,7 @@ export const b2bGetHotelsProxy = onCall(b2bOpts, async (request) => {
   }
 });
 
-export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
-  const { merchantId, externalMerchantId } = await getB2bBinding(request);
-  const { externalHotelId, startDate, endDate, roomCandidates } = request.data ?? {};
-
-  if (!externalHotelId || !startDate || !endDate || !Array.isArray(roomCandidates)) {
-    throw new HttpsError('invalid-argument', 'Missing hotel, dates or room candidates.');
-  }
+function assertRoomCandidates(roomCandidates: any[]): void {
   if (
     roomCandidates.length < 1 ||
     roomCandidates.length > B2B_MAX_ROOMS ||
@@ -552,6 +561,40 @@ export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
       `A search allows up to ${B2B_MAX_ROOMS} rooms with ${B2B_MAX_GUESTS_PER_ROOM} guests each.`,
     );
   }
+}
+
+// Kreola availability for one hotel. The merchant always comes from the account binding.
+async function fetchB2bAvailability(
+  search: {
+    externalMerchantId: string;
+    externalHotelId: string;
+    startDate: string;
+    endDate: string;
+    roomCandidates: any[];
+  },
+  timeoutMs?: number,
+): Promise<any[]> {
+  const response = await kreolaTokens.run('prod', (token) =>
+    axios.post(`${KREOLA_URLS.prod}/erp/availability`, search, {
+      timeout: timeoutMs,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+    }),
+  );
+  return response.data as any[];
+}
+
+export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
+  const { merchantId, externalMerchantId } = await getB2bBinding(request);
+  const { externalHotelId, startDate, endDate, roomCandidates } = request.data ?? {};
+
+  if (!externalHotelId || !startDate || !endDate || !Array.isArray(roomCandidates)) {
+    throw new HttpsError('invalid-argument', 'Missing hotel, dates or room candidates.');
+  }
+  assertRoomCandidates(roomCandidates);
   await enforceRateLimit(request.auth!.uid, 'prices', B2B_PRICE_LIMITS);
 
   try {
@@ -561,30 +604,103 @@ export const b2bGetPricesProxy = onCall(b2bOpts, async (request) => {
       throw new HttpsError('permission-denied', 'Hotel not available for this partner.');
     }
 
-    const response = await kreolaTokens.run('prod', (token) =>
-      axios.post(
-        `${KREOLA_URLS.prod}/erp/availability`,
-        // Merchant is forced from the account binding, never from the client
-        { externalMerchantId, externalHotelId, startDate, endDate, roomCandidates },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-        },
-      ),
-    );
-    return toPricesResponse(
-      { externalHotelId, startDate, endDate },
-      hotel.hotelMarkets ?? [],
-      response.data as any[],
-    );
+    const raw = await fetchB2bAvailability({
+      externalMerchantId,
+      externalHotelId,
+      startDate,
+      endDate,
+      roomCandidates,
+    });
+    return toPricesResponse({ externalHotelId, startDate, endDate }, hotel.hotelMarkets ?? [], raw);
   } catch (error: any) {
     if (error instanceof HttpsError) throw error;
     console.error('B2B Prices Error:', error.response?.data || error.message);
     throw new HttpsError('internal', error.response?.statusText || 'API Error');
   }
+});
+
+// "From" prices for the hotel list: the cheapest offer per hotel market for the searched dates
+// and rooms. Kreola prices one hotel per call, so the calls are limited per instance, and each
+// hotel's result is kept for 15 minutes (per merchant, hotel, dates and guest ages).
+const kreolaFromPriceLimit = createLimiter(6);
+const fromPriceCache = new TtlCache<HotelFromPrice>(15 * MINUTE_MS, 5000);
+
+export const b2bGetFromPricesProxy = onCall({ ...b2bOpts, timeoutSeconds: 120 }, async (request) => {
+  const { merchantId, externalMerchantId } = await getB2bBinding(request);
+  const { startDate, endDate, roomCandidates, externalHotelIds } = request.data ?? {};
+
+  const nights = nightsBetween(startDate, endDate);
+  if (nights === null || !Array.isArray(roomCandidates)) {
+    throw new HttpsError('invalid-argument', 'Missing or invalid dates (YYYY-MM-DD) or room candidates.');
+  }
+  if (nights < 1 || nights > B2B_FROM_PRICE_MAX_NIGHTS) {
+    throw new HttpsError('invalid-argument', `A stay must be 1 to ${B2B_FROM_PRICE_MAX_NIGHTS} nights.`);
+  }
+  assertRoomCandidates(roomCandidates);
+  if (externalHotelIds != null && (!Array.isArray(externalHotelIds) || externalHotelIds.length > B2B_FROM_PRICE_MAX_HOTELS)) {
+    throw new HttpsError('invalid-argument', `externalHotelIds must be a list of up to ${B2B_FROM_PRICE_MAX_HOTELS} hotels.`);
+  }
+  await enforceRateLimit(request.auth!.uid, 'fromPrices', B2B_FROM_PRICE_LIMITS);
+
+  let hotels: any[];
+  try {
+    hotels = await getB2bHotels(merchantId);
+  } catch (error: any) {
+    console.error('B2B From Prices Error:', error.response?.data || error.message);
+    throw new HttpsError('internal', error.response?.statusText || 'API Error');
+  }
+  // Only the partner's own hotels; ids that are not theirs are left out
+  if (Array.isArray(externalHotelIds)) {
+    const wanted = new Set(externalHotelIds.map(String));
+    hotels = hotels.filter((h) => wanted.has(String(h.externalHotelId)));
+  } else if (hotels.length > B2B_FROM_PRICE_MAX_HOTELS) {
+    throw new HttpsError('invalid-argument', 'Too many hotels: pass the externalHotelIds to price.');
+  }
+
+  const roomCandidateIds = roomCandidates.map((r: any) => r.id);
+  const guests = JSON.stringify(roomCandidates.map((r: any) => [r.id, r.paxes.map((p: any) => p.age)]));
+  const started = Date.now();
+  let kreolaCalls = 0;
+
+  const results = await Promise.all(
+    hotels.map(async (hotel): Promise<HotelFromPrice> => {
+      const externalHotelId = String(hotel.externalHotelId);
+      const key = [externalMerchantId, externalHotelId, startDate, endDate, guests].join('|');
+      const cached = fromPriceCache.get(key);
+      if (cached) return cached;
+      try {
+        kreolaCalls++;
+        const raw = await kreolaFromPriceLimit(() =>
+          fetchB2bAvailability(
+            { externalMerchantId, externalHotelId, startDate, endDate, roomCandidates },
+            30_000,
+          ),
+        );
+        const prices = toPricesResponse({ externalHotelId, startDate, endDate }, hotel.hotelMarkets ?? [], raw);
+        const markets = cheapestPerMarket(prices, roomCandidateIds, nights);
+        const result: HotelFromPrice = {
+          externalHotelId,
+          status: markets.length ? 'available' : 'unavailable',
+          markets,
+        };
+        fromPriceCache.set(key, result);
+        return result;
+      } catch (error: any) {
+        // One hotel failing does not fail the list; errors are not cached
+        console.error('B2B From Price Error:', externalHotelId, error.response?.data || error.message);
+        return { externalHotelId, status: 'error', markets: [] };
+      }
+    }),
+  );
+
+  // Timing, to judge whether one call per hotel is fast enough (see option C in docs/b2b-api.md)
+  console.log('B2B from prices', {
+    hotels: hotels.length,
+    kreolaCalls,
+    fromCache: hotels.length - kreolaCalls,
+    ms: Date.now() - started,
+  });
+  return toFromPricesResponse({ startDate, endDate, nights }, results);
 });
 
 // The partner's own pricelists (transfers, excursions...). A B2B account's merchant is the TOPS

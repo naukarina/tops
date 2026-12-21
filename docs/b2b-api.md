@@ -135,6 +135,67 @@ Request:
 - Fields without a value are `null`. `country` and `currency` can be `null` too.
 - No availability: `markets` is empty, or its `offers` are.
 
+## b2bGetFromPricesProxy
+
+The cheapest price per hotel for the searched dates and rooms, for the hotel list ("from €X").
+Call it after `b2bGetHotelsProxy`, so the list shows at once and the prices fill in.
+
+Request:
+
+```json
+{
+  "startDate": "2027-03-01",
+  "endDate": "2027-03-03",
+  "roomCandidates": [{ "id": 1, "paxes": [{ "id": 1, "age": 30 }, { "id": 2, "age": 30 }] }],
+  "externalHotelIds": ["123", "456"]
+}
+```
+
+`externalHotelIds` is optional, up to 100. Pass the hotels on screen (for example the page of 15),
+not the whole list: each hotel is one price search in Kreola. Without it, all the partner's hotels
+are priced (refused when there are more than 100). Hotels that are not the partner's are left out.
+A stay is 1 to 60 nights.
+
+Response:
+
+```json
+{
+  "version": 1,
+  "startDate": "2027-03-01",
+  "endDate": "2027-03-03",
+  "nights": 2,
+  "hotels": [
+    {
+      "externalHotelId": "123",
+      "status": "available",
+      "markets": [
+        {
+          "marketId": 11,
+          "country": "GB",
+          "currency": "GBP",
+          "price": 380,
+          "pricePerNight": 190,
+          "mealPlans": ["Room only"],
+          "isDiscounted": true
+        }
+      ]
+    },
+    { "externalHotelId": "456", "status": "unavailable", "markets": [] }
+  ]
+}
+```
+
+- `price` is the whole stay for all rooms: for each room asked for, its cheapest offer, added up.
+  It is the same price `b2bGetPricesProxy` gives for that room and meal plan.
+  `pricePerNight` is `price` / `nights`, rounded up. `mealPlans` are the meal plans of those offers.
+- Choose the market as in `b2bGetPricesProxy`.
+- `status`: `available`; `unavailable` (no offer for every room); `error` (this hotel could not
+  be priced now; show no price, the list still works).
+- Results are kept for 15 minutes per partner, hotel, dates and guest ages, so asking again (for
+  example when going back to the list) is fast and costs no Kreola search. The detailed prices
+  of `b2bGetPricesProxy` are always live.
+- With many hotels this can take several seconds: show the list first and a placeholder per price.
+
 ## b2bGetPricelistProxy
 
 The partner's own pricelists for transfers, excursions and other services, in one list. Filter by
@@ -187,13 +248,14 @@ prices. Request: `{}`
 |---|---|
 | `functions/unauthenticated` | Not signed in |
 | `functions/permission-denied` | Not an active B2B account, the hotel is not the partner's, or the partner has no pricelist access |
-| `functions/invalid-argument` | Missing fields, or more than 5 rooms or 6 guests per room |
+| `functions/invalid-argument` | Missing fields, invalid dates, more than 5 rooms or 6 guests per room, or too many hotels |
 | `functions/resource-exhausted` | Rate limit reached; show the message, do not retry automatically |
 | `functions/internal` | Kreola could not be reached or returned an error |
 
 ## Limits
 
-Per user: 30 price searches per minute and 1,000 per day (UTC), 10 hotel list and 10 pricelist requests per minute.
+Per user: 30 price searches per minute and 1,000 per day (UTC); 20 "from" price requests per minute
+and 500 per day; 10 hotel list and 10 pricelist requests per minute.
 
 ## Changes
 

@@ -14,8 +14,10 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocs,
+  limit,
   query,
   setDoc,
   updateDoc,
@@ -152,6 +154,25 @@ describe('business collections: staff see and change only their own company', ()
       });
     });
   }
+});
+
+describe('sales order list searches', () => {
+  it('run on the own company only', async () => {
+    const searches = [
+      [where('guestArrivalDate', '>=', new Date(2026, 0, 1)), where('guestArrivalDate', '<=', new Date(2026, 1, 1))],
+      [where('searchKeys', 'array-contains', 'nic'), limit(300)],
+      [where('orderNumber', '==', 1)],
+    ];
+    const find = (company, search) =>
+      getDocs(query(collection(as('anna'), 'sales-orders'), where('companyId', '==', company), ...search));
+    for (const search of searches) {
+      await assertSucceeds(find(KREOLA, search));
+      await assertFails(find(OTHER, search));
+    }
+    // Orders by id (activity search): another company's order is never returned.
+    await assertSucceeds(find(KREOLA, [where(documentId(), 'in', ['sales-orders-kreola'])]));
+    await assertFails(find(OTHER, [where(documentId(), 'in', ['sales-orders-other'])]));
+  });
 });
 
 describe('purchase orders: only drafts can be deleted', () => {

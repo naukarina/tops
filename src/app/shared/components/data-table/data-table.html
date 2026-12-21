@@ -33,6 +33,9 @@
     </div>
 </div>
 
+<!-- Optional page-specific bar between the title row and the table -->
+<ng-content select="[tableToolbar]"></ng-content>
+
 <table mat-table [dataSource]="dataSource" matSort class="mat-elevation-z8 data-table">
 
     @if (enableSelection) {

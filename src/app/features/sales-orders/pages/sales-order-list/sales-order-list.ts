@@ -1,10 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, ReplaySubject, of } from 'rxjs';
+import { catchError, debounceTime, map, switchMap, tap } from 'rxjs/operators';
 import { SalesOrder, SalesOrderStatus, SalesOrderCategory } from '../../models/sales-order.model';
 import { SalesOrderService } from '../../services/sales-order.service';
+import { SalesOrderSearch } from '../../utils/sales-order-search.util';
+import { SalesOrderSearchComponent } from './sales-order-search/sales-order-search';
 import { NotificationService } from '../../../../core/services/notification.service';
 
 // Shared Components
@@ -17,21 +19,51 @@ import { ColumnDefinition } from '../../../../shared/components/data-table/colum
 
 // Material Imports
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 @Component({
   selector: 'app-sales-order-list',
   standalone: true,
-  imports: [CommonModule, RouterModule, ListPageComponent, DataTableComponent, MatIconModule],
+  imports: [CommonModule, RouterModule, ListPageComponent, DataTableComponent, MatIconModule, MatProgressBarModule, SalesOrderSearchComponent],
   templateUrl: './sales-order-list.html',
   styleUrls: ['./sales-order-list.scss'],
   providers: [DatePipe],
 })
 export class SalesOrderListComponent {
   private salesOrderService = inject(SalesOrderService);
+  private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
   private datePipe = inject(DatePipe);
 
-  salesOrders$: Observable<SalesOrder[]> = this.salesOrderService.getAll();
+  // Replayed: the search bar sends its first search before the table subscribes.
+  readonly search$ = new ReplaySubject<SalesOrderSearch>(1);
+
+  loading = true;
+  capped = false;
+
+  /** The orders found by the search bar; only those are read from the database. */
+  salesOrders$: Observable<SalesOrder[]> = this.search$.pipe(
+    debounceTime(300), // typing
+    tap(() => this.setState(true)),
+    switchMap((search) =>
+      this.salesOrderService.search(search).pipe(
+        catchError((error) => {
+          console.error('Error searching sales orders:', error);
+          this.notificationService.showError('The sales orders could not be loaded.');
+          return of({ orders: [], capped: false });
+        }),
+      ),
+    ),
+    tap(({ capped }) => this.setState(false, capped)),
+    map(({ orders }) => orders),
+  );
+
+  // Firestore answers can arrive outside Angular's zone, hence markForCheck.
+  private setState(loading: boolean, capped = false): void {
+    this.loading = loading;
+    this.capped = capped;
+    this.cdr.markForCheck();
+  }
 
   // Define which columns to show in the table
   displayedColumns = [
@@ -41,6 +73,7 @@ export class SalesOrderListComponent {
     'partnerName',
     'guestName',
     'guestArrivalDate',
+    'guestDepartureDate',
     'totalPrice',
     'actions',
   ];
@@ -53,9 +86,11 @@ export class SalesOrderListComponent {
     'partnerName',
     'guestName',
     'guestArrivalDate',
+    'guestDepartureDate',
     'totalPrice',
     'tourOperatorName',
     'fileRef',
+    'createdAt',
   ];
 
   // Column definitions for the data-table
@@ -104,6 +139,13 @@ export class SalesOrderListComponent {
       isSortable: true,
     },
     {
+      columnDef: 'guestDepartureDate',
+      header: 'Departure',
+      cell: (so) =>
+        so.guestDepartureDate ? this.datePipe.transform(so.guestDepartureDate.toDate()) : '',
+      isSortable: true,
+    },
+    {
       columnDef: 'totalPrice',
       header: 'Total',
       cell: (so) => so.totalPrice, // You can add currency pipe here
@@ -119,6 +161,15 @@ export class SalesOrderListComponent {
       columnDef: 'fileRef',
       header: 'File Ref',
       cell: (so) => so.fileRef || '',
+      isSortable: true,
+    },
+    {
+      columnDef: 'createdAt',
+      header: 'Created',
+      cell: (so) =>
+        [this.datePipe.transform((so.createdAt as any)?.toDate?.(), 'dd/MM/yyyy HH:mm'), so.createdByName]
+          .filter(Boolean)
+          .join(' - '),
       isSortable: true,
     },
   ];

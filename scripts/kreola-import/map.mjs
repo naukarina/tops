@@ -319,6 +319,7 @@ export function mapAll(data, ctx) {
       category: s.category === 'SALES_REP' ? 'SALESREP' : s.category === 'B2B' ? 'B2B' : 'RESERVATIONS',
       partnerId, partnerName: partnerName(partnerId),
       guestId: str(g.guestId) ?? null, guestName: str(g.name), fileRef: str(g.fileRef),
+      searchKeys: searchKeys(str(g.name), str(g.fileRef)),
       tourOperatorId: toId, tourOperatorName: toId ? partnerName(toId) : null,
       guestArrivalDate: parseDate(g.arrival?.date, true), guestDepartureDate: parseDate(g.departure?.date, true),
       guestArrivalLocation: str(g.arrival?.toLocation), guestDepartureLocation: str(g.departure?.fromLocation),

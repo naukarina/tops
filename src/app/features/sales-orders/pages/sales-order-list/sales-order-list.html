@@ -1,10 +1,21 @@
 <app-list-page>
     <app-data-table featureName="sales-orders" [dataInput]="salesOrders$" [columnDefinitions]="columnDefs"
         [displayedColumnsInput]="columnsForTable" [enableSelection]="true" [enableFilter]="true" [enableSort]="true"
-        [enablePaginator]="true" [pageSizeOptions]="[10, 25, 50]" filterPlaceholder="Search orders..."
+        [enablePaginator]="true" [pageSizeOptions]="[10, 25, 50]" filterPlaceholder="Search in these results..."
         [editRoute]="salesOrderEditRoute" [enableDelete]="true" deleteIcon="cancel"
         deleteLabel="Cancel sales order" [canDelete]="canCancel" (deleteAction)="onCancelSalesOrder($event)"
         [dropdownFilters]="salesOrderDropdownFilters" title="Sales Orders" newRoute="/sales-orders/new"
         newButtonText="Add New Sales Order">
+        <div tableToolbar>
+            <app-sales-order-search (searchChange)="search$.next($event)"></app-sales-order-search>
+            @if (capped) {
+            <p class="capped">Too many matches: only some are shown. Type a longer or rarer word.</p>
+            }
+            <div class="loading-line">
+                @if (loading) {
+                <mat-progress-bar mode="indeterminate" aria-label="Loading sales orders"></mat-progress-bar>
+                }
+            </div>
+        </div>
     </app-data-table>
 </app-list-page>

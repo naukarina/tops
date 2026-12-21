@@ -1,0 +1,23 @@
+.capped {
+  margin: 0 16px 12px;
+  color: #b26a00;
+  font-size: 13px;
+}
+
+// Keeps its height, so the table does not move when a search starts or ends.
+.loading-line {
+  height: 4px;
+}
+
+// Many columns: tighter cells, so Total still fits with the sidebar open.
+app-data-table ::ng-deep {
+  th.mat-mdc-header-cell,
+  td.mat-mdc-cell {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  th.mat-mdc-header-cell {
+    white-space: nowrap;
+  }
+}

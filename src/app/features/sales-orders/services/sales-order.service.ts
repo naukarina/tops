@@ -1,9 +1,25 @@
 import { Injectable, inject } from '@angular/core';
-import { Timestamp, collectionData, query, where } from '@angular/fire/firestore';
-import { Observable, firstValueFrom } from 'rxjs';
-import { filter, switchMap, take } from 'rxjs/operators';
+import {
+  DocumentReference,
+  QueryConstraint,
+  Timestamp,
+  collectionData,
+  documentId,
+  limit,
+  query,
+  where,
+} from '@angular/fire/firestore';
+import { Observable, combineLatest, firstValueFrom, of } from 'rxjs';
+import { distinctUntilChanged, filter, map, switchMap, take } from 'rxjs/operators';
 
 import { SalesOrder, SalesOrderStatus } from '../models/sales-order.model';
+import { searchKeyFor, searchKeys } from '../../../core/utils/search-keys';
+import {
+  SalesOrderSearch,
+  filterSalesOrders,
+  maxSearchEnd,
+  typedOrderNumber,
+} from '../utils/sales-order-search.util';
 import { BaseService, BatchWriteOp } from '../../../core/services/base.service';
 import { Reservation, ReservationStatus } from '../../reservations/models/reservation.model';
 import {
@@ -17,6 +33,16 @@ export interface SalesOrderCancelResult {
   orderCancelled: boolean; // the order itself is CANCELLED now
 }
 
+export interface SalesOrderSearchResult {
+  orders: SalesOrder[];
+  capped: boolean; // the read limit was reached: more orders may match
+}
+
+/** How many orders one file ref or guest name search reads at most. */
+const TEXT_SEARCH_LIMIT = 300;
+/** Firestore accepts at most 30 ids in one query. */
+const IDS_PER_QUERY = 30;
+
 @Injectable({
   providedIn: 'root',
 })
@@ -25,6 +51,108 @@ export class SalesOrderService extends BaseService<SalesOrder> {
 
   constructor() {
     super('sales-orders');
+  }
+
+  /**
+   * Orders found by the search bar of the list. Reads only the matching orders,
+   * never the whole collection. The date searches need the composite indexes of
+   * firestore.indexes.json; the text searches use `searchKeys`.
+   */
+  search(search: SalesOrderSearch): Observable<SalesOrderSearchResult> {
+    return this.searchQuery(search).pipe(
+      map(({ orders, capped }) => ({ orders: filterSalesOrders(orders, search), capped })),
+    );
+  }
+
+  private searchQuery(search: SalesOrderSearch): Observable<SalesOrderSearchResult> {
+    const none = of({ orders: [], capped: false });
+    const all = (orders$: Observable<SalesOrder[]>) => orders$.pipe(map((orders) => ({ orders, capped: false })));
+
+    switch (search.type) {
+      case 'orderNumber': {
+        const orderNumber = typedOrderNumber(search.text);
+        return orderNumber ? all(this.companyQuery(where('orderNumber', '==', orderNumber))) : none;
+      }
+      case 'fileRef':
+      case 'guestName': {
+        const key = searchKeyFor(search.text);
+        if (!key) return none;
+        return this.companyQuery(where('searchKeys', 'array-contains', key), limit(TEXT_SEARCH_LIMIT)).pipe(
+          map((orders) => ({ orders, capped: orders.length >= TEXT_SEARCH_LIMIT })),
+        );
+      }
+    }
+
+    if (!search.from || !search.to) return none;
+    const from = new Date(search.from);
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(Math.min(search.to.getTime(), maxSearchEnd(search.type, from).getTime()));
+    to.setHours(23, 59, 59, 999);
+    const inPeriod = (field: string) => [
+      where(field, '>=', Timestamp.fromDate(from)),
+      where(field, '<=', Timestamp.fromDate(to)),
+    ];
+
+    switch (search.type) {
+      case 'arrival':
+        return all(this.companyQuery(...inPeriod('guestArrivalDate')));
+      case 'departure':
+        return all(this.companyQuery(...inPeriod('guestDepartureDate')));
+      case 'created':
+        return all(this.companyQuery(...inPeriod('createdAt')));
+      case 'partner':
+        return search.partnerId
+          ? all(this.companyQuery(where('partnerId', '==', search.partnerId), ...inPeriod('guestArrivalDate')))
+          : none;
+      case 'activityDate':
+        return all(
+          this.reservationService.getByDateRange(from, to).pipe(
+            map((reservations) => [...new Set(reservations.map((r) => r.salesOrderId).filter(Boolean))].sort()),
+            // A change to a reservation does not read the orders again.
+            distinctUntilChanged((a, b) => a.join() === b.join()),
+            switchMap((ids) => this.getByIds(ids)),
+          ),
+        );
+    }
+  }
+
+  private getByIds(ids: string[]): Observable<SalesOrder[]> {
+    if (ids.length === 0) return of([]);
+    const parts: Observable<SalesOrder[]>[] = [];
+    for (let i = 0; i < ids.length; i += IDS_PER_QUERY) {
+      parts.push(this.companyQuery(where(documentId(), 'in', ids.slice(i, i + IDS_PER_QUERY))));
+    }
+    return combineLatest(parts).pipe(map((lists) => lists.flat()));
+  }
+
+  /** Orders of the user's company (the Firestore rules require that filter). */
+  private companyQuery(...constraints: QueryConstraint[]): Observable<SalesOrder[]> {
+    return this.authService.userProfileState$.pipe(
+      filter((profile) => !!profile?.companyId),
+      take(1),
+      switchMap((profile) => {
+        const q = query(this.collection, where('companyId', '==', profile!.companyId), ...constraints);
+        return collectionData(q, { idField: 'id' }) as Observable<SalesOrder[]>;
+      }),
+    );
+  }
+
+  // Every write keeps searchKeys in step with the guest name and file ref.
+
+  override add(item: SalesOrder) {
+    return super.add(withSearchKeys(item) as SalesOrder);
+  }
+
+  override update(id: string, item: Partial<SalesOrder>) {
+    return super.update(id, withSearchKeys(item));
+  }
+
+  override createOp(item: Partial<SalesOrder>, ref?: DocumentReference): BatchWriteOp {
+    return super.createOp(withSearchKeys(item), ref);
+  }
+
+  override updateOp(id: string, item: Partial<SalesOrder> | Record<string, unknown>): BatchWriteOp {
+    return super.updateOp(id, withSearchKeys(item as Partial<SalesOrder>));
   }
 
   /** Sales-rep bookings of one rep (equality filters only: no composite index needed). */
@@ -161,4 +289,10 @@ export class SalesOrderService extends BaseService<SalesOrder> {
       orderCancelled,
     };
   }
+}
+
+/** Adds searchKeys when the write sets both texts (other partial writes leave them as they are). */
+function withSearchKeys<T extends Partial<SalesOrder>>(item: T): T & { searchKeys?: string[] } {
+  if (!('guestName' in item && 'fileRef' in item)) return item;
+  return { ...item, searchKeys: searchKeys(item.guestName, item.fileRef) };
 }

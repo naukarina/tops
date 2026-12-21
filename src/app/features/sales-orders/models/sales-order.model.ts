@@ -56,6 +56,8 @@ export interface SalesOrder extends BaseDocument {
   guestName: string | null; // <-- MODIFIED
   guestId: string | null; // <-- MODIFIED
   fileRef: string | null; // <-- MODIFIED
+  // Word starts of the guest name and file ref, set by SalesOrderService on every save (see search-keys.ts).
+  searchKeys?: string[];
   tourOperatorId: string | null; // <-- MODIFIED
   tourOperatorName: string | null; // <-- MODIFIED
   guestArrivalDate: Timestamp | null; // <-- MODIFIED

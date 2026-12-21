@@ -1,7 +1,7 @@
 import { Item, UnitType } from '../../items/models/item.model';
 import { Partner } from '../../partners/models/partner.model';
 import { Product } from '../../products/models/product.model';
-import { Reservation, ReservationStatus } from '../../reservations/models/reservation.model';
+import { FulfillmentMode, Reservation, ReservationStatus } from '../../reservations/models/reservation.model';
 import { itemCostOn } from '../../reservations/utils/item-choice.util';
 import { PurchaseOrderLine, round2, voucherRefOf } from '../models/purchase-order.model';
 
@@ -20,6 +20,10 @@ import { PurchaseOrderLine, round2, voucherRefOf } from '../models/purchase-orde
  *   of the reservation), or units (= qty).
  * - A reservation item already on an active purchase order (its key is in
  *   `orderedKeys`) is not proposed again.
+ * - Add-ons of the reservation (water, garland, baby seat…) are ordered too,
+ *   at the cost and quantity stored on the reservation, from the add-on's
+ *   supplier or, without one, from the supplier that carries out the
+ *   reservation. Add-ons without cost are not ordered.
  */
 
 /** Reservation statuses whose costs are ordered. */
@@ -58,6 +62,10 @@ export interface Proposal {
 
 export function lineKey(reservationId: string, itemId: string): string {
   return `${reservationId}:${itemId}`;
+}
+
+export function addOnLineKey(reservationId: string, addOnId: string): string {
+  return `${reservationId}:addon:${addOnId}`;
 }
 
 /** How many units of `item` one reservation needs. */
@@ -115,11 +123,67 @@ export function proposePurchaseOrders(input: ProposalInput): Proposal {
   let alreadyOrdered = 0;
 
   const reservations = input.reservations
-    .filter((r) => ORDERABLE_STATUSES.includes(r.status) && r.productId)
+    .filter((r) => ORDERABLE_STATUSES.includes(r.status) && (r.productId || r.addons?.length))
     .sort((a, b) => (a.date?.toMillis() ?? 0) - (b.date?.toMillis() ?? 0));
 
+  const supplierFor = (partnerId: string, fallbackName: string | null): SupplierProposal => {
+    let supplier = bySupplier.get(partnerId);
+    if (!supplier) {
+      const partner = partnersById.get(partnerId);
+      supplier = {
+        supplierId: partnerId,
+        supplierName: partner?.name ?? fallbackName ?? 'Unknown supplier',
+        supplierEmail: partner?.contactInfo?.email ?? null,
+        lines: [],
+        total: 0,
+      };
+      bySupplier.set(partnerId, supplier);
+    }
+    return supplier;
+  };
+
   for (const r of reservations) {
-    const product = productsById.get(r.productId!);
+    // Add-ons first: they do not depend on the product.
+    for (const addOn of r.addons ?? []) {
+      if (!(addOn.unitCost > 0) || !(addOn.qty > 0)) continue;
+      const key = addOnLineKey(r.id, addOn.addOnId);
+      if (input.orderedKeys.has(key)) {
+        alreadyOrdered++;
+        continue;
+      }
+      const viaService = r.fulfillment?.mode === FulfillmentMode.SUPPLIER;
+      const partnerId = addOn.partnerId ?? (viaService ? r.fulfillment.supplierId : null);
+      if (!partnerId) {
+        problems.push({
+          reservation: r,
+          message: `Add-on "${addOn.name}" has no supplier: set one on the add-on, or assign the reservation to a supplier.`,
+        });
+        continue;
+      }
+      const supplier = supplierFor(
+        partnerId,
+        addOn.partnerId ? addOn.partnerName : (r.fulfillment.supplierName ?? null),
+      );
+      const total = round2(addOn.qty * addOn.unitCost);
+      supplier.lines.push({
+        key,
+        reservationId: r.id,
+        salesOrderId: r.salesOrderId ?? null,
+        voucherRef: voucherRefOf(r.id),
+        guestName: r.guestName ?? null,
+        serviceDate: r.date ?? null,
+        itemId: null,
+        description: `Add-on: ${addOn.name}`,
+        unitType: UnitType.UNIT,
+        qty: addOn.qty,
+        unitCost: addOn.unitCost,
+        total,
+      });
+      supplier.total = round2(supplier.total + total);
+    }
+
+    if (!r.productId) continue;
+    const product = productsById.get(r.productId);
     if (!product) {
       problems.push({ reservation: r, message: `Product "${r.productName ?? r.productId}" no longer exists.` });
       continue;
@@ -150,18 +214,7 @@ export function proposePurchaseOrders(input: ProposalInput): Proposal {
         continue;
       }
 
-      const partner = partnersById.get(item.partnerId);
-      let supplier = bySupplier.get(item.partnerId);
-      if (!supplier) {
-        supplier = {
-          supplierId: item.partnerId,
-          supplierName: partner?.name ?? item.partnerName ?? 'Unknown supplier',
-          supplierEmail: partner?.contactInfo?.email ?? null,
-          lines: [],
-          total: 0,
-        };
-        bySupplier.set(item.partnerId, supplier);
-      }
+      const supplier = supplierFor(item.partnerId, item.partnerName ?? null);
       const total = round2(qty * unitCost);
       supplier.lines.push({
         key,

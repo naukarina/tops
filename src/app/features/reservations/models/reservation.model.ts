@@ -2,6 +2,7 @@ import { Timestamp } from '@angular/fire/firestore';
 import { BaseDocument } from '../../../core/models/base-document.model';
 import { CurrencyName } from '../../../core/models/currency.model';
 import { ItemCategory } from '../../items/models/item.model';
+import type { ReservationAddOn } from '../../add-ons/models/add-on.model';
 
 export enum ReservationType {
   ARRIVAL = 'ARRIVAL',
@@ -79,6 +80,7 @@ export const RESERVATION_EDITABLE_FIELDS = [
   'startDate',
   'endDate',
   'accommodationId',
+  'addons',
   'remarks',
 ] as const;
 
@@ -267,6 +269,11 @@ export interface Reservation extends BaseDocument {
   startDate: Timestamp | null;
   endDate: Timestamp | null;
   accommodationId: string | null; // optional link to an existing accommodations doc (future)
+
+  // Extras for the supplier (water, garland, baby seat…), see features/add-ons.
+  // Shown in planning and at the airport and ordered on purchase orders;
+  // never part of totalPrice.
+  addons?: ReservationAddOn[] | null;
 
   remarks: string | null;
 }

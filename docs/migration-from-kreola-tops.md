@@ -53,7 +53,7 @@ Status: analysis, December 2026. Nothing is imported yet.
 | `guides` | `guides` | `tel` becomes `phone`; `languages: []` | Same as drivers |
 | `guests-new` | `guests` | `tourOperator` becomes `tourOperatorId`/`tourOperatorName`; `arrival.date`/`departure.date` (strings) become Timestamps; `arrival.toLocation` becomes `arrivalLocation`, `departure.fromLocation` becomes `departureLocation`; `pax` | `apiDetails`, `odoo` and `originType` go to `extensions` |
 | `flights-csv15` | `flights` | Different model (seasonal schedules in TOPS) | Not migrated: import the season schedules again |
-| `addons` | none | | **Gap:** the arrival add-ons (water, garland, wifi…) have no TOPS equivalent. The nearest is `reservation.airport.upgrade`. |
+| `addons` | `addons` | | Add-ons module (`features/add-ons`). Kreola `price`/`priceExcl`/`vat` are dropped: add-ons never change the sales order total. Kreola `qtyRule` PER_PAX → PER_PERSON; `onDeparture` → `reservationTypes`. A supplier must be set or the reservation's fulfillment supplier is used. |
 
 ## 4. Transactions
 
@@ -104,7 +104,7 @@ Status: analysis, December 2026. Nothing is imported yet.
 **Decisions needed:**
 - **Reservations without a sales order.** TOPS requires `salesOrderId`. Kreola has reservations planned for other DMCs (`plannedByDmc`, `ats`) and some that were never invoiced. Should they be imported into the other company, given a generated draft sales order per guest, or left out?
 - **Costs.** `cost`, `totalCost`, `addonCost` and `upgradeCost` live on the Kreola reservation. In TOPS, costs come from `itemChoices[].unitCost` and purchase orders. Keep the Kreola values in `extensions.kreola` so profit reports on old data stay possible.
-- **Add-ons and upgrades.** `addons[]` and `upgrade` have no equivalent.
+- **Add-ons and upgrades.** Kreola `addons[]` (`type`, `name`, `cost`, `qty`) maps to `reservation.addons[]` (`addOnId`/`code` = Kreola `type`, `name`, `unitCost` = `cost`, `qty`). `upgrade` has no equivalent.
 - **Pending changes.** Import only the open requests from `reservations-pending` (`pendingTypeStatus = PENDING`) as `pendingChange`. Decided ones can optionally go to the `changes` subcollection as history.
 
 ### Accommodations (`accommodations` → `reservations` type ACCOMMODATION)
@@ -224,7 +224,7 @@ Or take the values from Kreola's `codes/*` documents, whichever is higher.
 ## 8. Missing in TOPS (to build or decide before go-live)
 
 1. **MRA e-invoicing (HLB) and the Odoo/Evadays accounting sync.** Kreola sends invoices, credit notes, payments and POs; TOPS has no integration yet. At minimum, the old fiscal identifiers must stay visible on the migrated documents.
-2. **Add-ons / airport extras** (water, garland, wifi) and product **upgrades**.
+2. Product **upgrades** (add-ons are covered by the Add-ons module; they will later come from ATS via its API).
 3. **Cost and profitability on reservations and trips.** Supplier costs only exist through POs in TOPS.
 4. **Sales-order corrections** and PO corrections.
 5. **Product categories and `transferType: NO`** (see §3).

@@ -43,7 +43,7 @@
             <th>Flight</th>
             @if (kind === 'departures') { <th>Pickup</th> }
             <th>Guest</th><th>Pax</th><th>{{ kind === 'arrivals' ? 'To' : 'From' }}</th>
-            <th>Transfer</th><th>Status</th><th>Airport remarks</th><th></th>
+            <th>Transfer</th><th>Add-ons</th><th>Status</th><th>Airport remarks</th><th></th>
         </tr>
         @for (row of vm.rows; track row.reservation.id) {
         <tr [class.done]="row.state === 'MET' || row.state === 'CHECKED_IN'" [class.noshow]="row.state === 'NO_SHOW'">
@@ -66,6 +66,9 @@
                     {{ up.paidOnSite ? '(paid here)' : '(to invoice)' }}
                 </div>
                 }
+            </td>
+            <td class="add-ons">
+                @for (a of row.reservation.addons ?? []; track a.addOnId) { <div>{{ a.qty }} × {{ a.name }}</div> }
             </td>
             <td>
                 <span class="state" [class]="'state st-' + (row.state || 'open').toLowerCase()">{{ stateLabel(row.state) }}</span>
@@ -115,7 +118,7 @@
             </td>
         </tr>
         } @empty {
-        <tr><td colspan="9" class="empty">No {{ kind }} on this day.</td></tr>
+        <tr><td colspan="10" class="empty">No {{ kind }} on this day.</td></tr>
         }
     </table>
     }

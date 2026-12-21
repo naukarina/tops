@@ -692,6 +692,30 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'add-ons',
+    canActivate: [authGuard],
+    data: { breadcrumb: 'Add-ons' },
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/add-ons/add-on-list/add-on-list').then((m) => m.AddOnListComponent),
+      },
+      {
+        path: 'new',
+        loadComponent: () =>
+          import('./features/add-ons/add-on-edit/add-on-edit').then((m) => m.AddOnEditComponent),
+        data: { breadcrumb: 'Create' },
+      },
+      {
+        path: 'edit/:id',
+        loadComponent: () =>
+          import('./features/add-ons/add-on-edit/add-on-edit').then((m) => m.AddOnEditComponent),
+        data: { breadcrumb: 'Edit' },
+      },
+    ],
+  },
+  {
     path: 'vehicle-categories',
     canActivate: [authGuard],
     data: { breadcrumb: 'Vehicle Categories' },

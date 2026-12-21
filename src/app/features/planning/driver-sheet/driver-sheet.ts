@@ -14,6 +14,7 @@ import {
   ReservationStatus,
 } from '../../reservations/models/reservation.model';
 import { ReservationService } from '../../reservations/services/reservation.service';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 import { Trip, TripStatus } from '../models/planning.model';
 import { TripService } from '../services/planning.services';
 
@@ -83,6 +84,8 @@ export class DriverSheetComponent {
   print(): void {
     window.print();
   }
+
+  readonly addOnsLabel = addOnsLabel;
 
   paxLabel(r: Reservation): string {
     return `${r.pax?.adult ?? 0} A · ${r.pax?.child ?? 0} C · ${r.pax?.infant ?? 0} I`;

@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Timestamp } from '@angular/fire/firestore';
 import { BehaviorSubject, Observable, Subject, combineLatest, firstValueFrom, of } from 'rxjs';
 import { catchError, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
@@ -32,6 +33,14 @@ import {
   ReservationType,
 } from '../models/reservation.model';
 import { resolveUnitPrice } from '../utils/reservation-pricing.util';
+import { AddOn, AddOnQtyRule } from '../../add-ons/models/add-on.model';
+import { AddOnService } from '../../add-ons/services/add-on.service';
+import {
+  AddOnSelection,
+  offeredAddOns,
+  selectionFor,
+  toReservationAddOns,
+} from '../../add-ons/utils/add-on.util';
 
 export interface ReservationDialogData {
   type: ReservationType;
@@ -68,6 +77,7 @@ const CUSTOM = 'Custom';
     MatSelectModule,
     MatDatepickerModule,
     MatIconModule,
+    MatSlideToggleModule,
     MatAutocompleteModule,
     SearchableSelectComponent,
   ],
@@ -80,6 +90,7 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
   private pricelistService = inject(PricelistService);
   private currencyService = inject(CurrencyService);
   private companySettings = inject(CompanySettingsService);
+  private addOnService = inject(AddOnService);
 
   form!: FormGroup;
   type: ReservationType;
@@ -97,6 +108,11 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
 
   productName: string | null = null;
   priceOverridden = false;
+
+  // Add-ons (water, garland, baby seat…): toggles; they never change the price.
+  readonly MANUAL = AddOnQtyRule.MANUAL;
+  addOns: AddOn[] = [];
+  addOnSelection: AddOnSelection = {};
 
   private _onDestroy = new Subject<void>();
 
@@ -196,11 +212,15 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
     this.setupListeners();
     this.setupFlights();
 
-    const [products, pricelists, currencies] = await Promise.all([
+    const [products, pricelists, currencies, addOns] = await Promise.all([
       firstValueFrom(this.productService.getAll()),
       firstValueFrom(this.pricelistService.getAll()),
       firstValueFrom(this.currencyService.getAll()),
+      firstValueFrom(this.addOnService.getSorted()).catch(() => [] as AddOn[]),
     ]);
+    const current = this.data.reservation?.addons;
+    this.addOns = offeredAddOns(addOns ?? [], this.type, current);
+    this.addOnSelection = selectionFor(this.addOns, current, !this.data.reservation);
     this.allProducts = products ?? [];
     this.pricelists = pricelists ?? [];
     this.currencies = currencies ?? [];
@@ -438,8 +458,24 @@ export class ReservationDialogComponent implements OnInit, OnDestroy {
       accommodationId: this.data.reservation?.accommodationId ?? null,
       remarks: raw.remarks || null,
     };
+    const addons = toReservationAddOns(
+      this.addOns,
+      this.addOnSelection,
+      reservation,
+      this.data.reservation?.addons,
+    );
+    // null (not []) when there are none, so older lines without add-ons do not show a change
+    reservation.addons = addons.length ? addons : null;
 
     this.dialogRef.close(reservation);
+  }
+
+  toggleAddOn(addOn: AddOn, on: boolean): void {
+    this.addOnSelection[addOn.id] = { ...this.addOnSelection[addOn.id], on };
+  }
+
+  setAddOnQty(addOn: AddOn, value: string): void {
+    this.addOnSelection[addOn.id] = { ...this.addOnSelection[addOn.id], qty: Number(value) || 0 };
   }
 
   onCancel(): void {

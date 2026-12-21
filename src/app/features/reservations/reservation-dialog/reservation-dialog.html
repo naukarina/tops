@@ -185,6 +185,27 @@
       <textarea matInput formControlName="remarks"></textarea>
     </mat-form-field>
   </form>
+
+  <!-- Add-ons: for the supplier (planning, airport, purchase order); they do not change the price -->
+  @if (addOns.length > 0) {
+  <h4 class="section-header">Add-ons</h4>
+  <div class="add-ons">
+    @for (addOn of addOns; track addOn.id) {
+    <div class="add-on">
+      <mat-slide-toggle color="primary" [checked]="addOnSelection[addOn.id].on"
+        (change)="toggleAddOn(addOn, $event.checked)">
+        {{ addOn.name }}
+      </mat-slide-toggle>
+      @if (addOn.qtyRule === MANUAL && addOnSelection[addOn.id].on) {
+      <input class="add-on-qty" type="number" min="1" [value]="addOnSelection[addOn.id].qty"
+        (input)="setAddOnQty(addOn, $any($event.target).value)" [attr.aria-label]="'Quantity of ' + addOn.name" />
+      }
+      @if (!addOn.active) { <span class="add-on-note">no longer offered</span> }
+    </div>
+    }
+  </div>
+  <p class="add-on-hint">Add-ons do not change the price. To charge the tour operator, add a separate line.</p>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">

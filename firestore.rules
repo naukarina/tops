@@ -100,6 +100,14 @@ service cloud.firestore {
       allow delete: if canDeleteTenantDoc();
     }
 
+    // Add-ons offered on service lines (water, garland, baby seat…); see features/add-ons.
+    match /addons/{id} {
+      allow read: if canReadTenantDoc();
+      allow create: if canCreateTenantDoc();
+      allow update: if canUpdateTenantDoc();
+      allow delete: if canDeleteTenantDoc();
+    }
+
     match /products/{id} {
       allow read: if canReadTenantDoc();
       allow create: if canCreateTenantDoc();

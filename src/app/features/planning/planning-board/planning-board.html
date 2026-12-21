@@ -154,7 +154,7 @@
                 <!-- One line per reservation; click selects, shift-click selects a range -->
                 <div class="res-row" cdkDrag [cdkDragData]="r.id" [class.selected]="selected.has(r.id)"
                     (click)="onRowClick(r, $event, vm)"
-                    [title]="r.guestName + ' · ' + (r.productName || '') + (r.remarks ? ' · ' + r.remarks : '')">
+                    [title]="r.guestName + ' · ' + (r.productName || '') + (r.remarks ? ' · ' + r.remarks : '') + (r.addons?.length ? ' · Add-ons: ' + addOnsLabel(r.addons) : '')">
                     <mat-checkbox class="row-check" [checked]="selected.has(r.id)" (click)="$event.stopPropagation()"
                         (change)="toggle(r)" aria-label="Select" />
                     <span class="c-time">{{ timeOf(r) }}</span>
@@ -163,6 +163,7 @@
                     <span class="c-pax">{{ paxLabel(r) }}</span>
                     <span class="c-route">{{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}</span>
                     <span class="c-flight">{{ r.flightNumber || '' }}</span>
+                    <span class="c-addons" [title]="addOnsLabel(r.addons)">{{ addOnsLabel(r.addons) }}</span>
                     @if (hasPending(r)) { <mat-icon class="c-flag" matTooltip="Change pending">pending</mat-icon> }
                     @if (canPlan) { <mat-icon class="drag-handle" cdkDragHandle>drag_indicator</mat-icon> }
                 </div>
@@ -298,6 +299,7 @@
                         <span class="c-pax">{{ paxLabel(r) }}</span>
                         <span class="c-route">{{ r.fromLocation || '—' }} → {{ r.toLocation || '—' }}</span>
                         <span class="c-flight">{{ r.flightNumber || '' }}</span>
+                        <span class="c-addons" [title]="addOnsLabel(r.addons)">{{ addOnsLabel(r.addons) }}</span>
                         @if (stop.pending) { <mat-icon class="c-flag" matTooltip="Change pending">pending</mat-icon> }
                         @if (stop.problem) { <mat-icon class="t-problem" [matTooltip]="stop.problem">error</mat-icon> }
                         } @else {

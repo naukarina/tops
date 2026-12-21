@@ -4,6 +4,8 @@ import { RouterModule } from '@angular/router';
 import { Timestamp } from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { ReservationAddOn } from '../../add-ons/models/add-on.model';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -50,6 +52,7 @@ const FIELD_LABELS: Partial<Record<ReservationEditableField, string>> = {
   hotelName: 'Hotel',
   startDate: 'Check-in',
   endDate: 'Check-out',
+  addons: 'Add-ons',
   remarks: 'Remarks',
 };
 
@@ -180,6 +183,7 @@ export class ReservationChangeListComponent {
   private format(value: unknown): string {
     if (value === null || value === undefined || value === '') return '—';
     if (value instanceof Timestamp) return this.datePipe.transform(value.toDate(), 'dd MMM yyyy') ?? '';
+    if (Array.isArray(value)) return addOnsLabel(value as ReservationAddOn[]) || '—';
     if (typeof value === 'number') return this.decimalPipe.transform(value, '1.0-2') ?? String(value);
     if (typeof value === 'object' && 'adult' in (value as object)) {
       const pax = value as ReservationPax;

@@ -64,6 +64,7 @@
                         @for (c of s.reservation.itemChoices ?? []; track c.virtualItemId) {
                         @if (c.itemName) { <div class="choice">{{ c.virtualItemName }}: {{ c.itemName }}</div> }
                         }
+                        @if (s.reservation.addons?.length) { <div class="add-ons">Add-ons: {{ addOnsLabel(s.reservation.addons) }}</div> }
                         @if (s.reservation.remarks) { <div class="remarks">{{ s.reservation.remarks }}</div> }
                     </td>
                 </tr>

@@ -13,6 +13,7 @@ import {
 } from '../models/reservation.model';
 import { hasPendingChange, isBillable } from '../utils/reservation-change.util';
 import { plannedByLabel } from '../utils/reservation-fulfillment.util';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 
 const PENDING_LABELS: Record<ReservationChangeType, string> = {
   [ReservationChangeType.CREATE]: 'Awaiting confirmation',
@@ -75,6 +76,11 @@ export class ReservationTableComponent {
     }
     const route = [r.fromLocation, r.toLocation].filter(Boolean).join(' → ');
     return r.productName ? `${r.productName}${route ? ` (${route})` : ''}` : route || '—';
+  }
+
+  /** Add-ons for the supplier; not part of the price. */
+  addOns(r: Reservation): string {
+    return addOnsLabel(r.addons);
   }
 
   displayDate(r: Reservation): Date | null {

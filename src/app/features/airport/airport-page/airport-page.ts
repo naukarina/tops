@@ -34,6 +34,7 @@ import {
   ReservationType,
 } from '../../reservations/models/reservation.model';
 import { ReservationService } from '../../reservations/services/reservation.service';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 import { plannedByLabel } from '../../reservations/utils/reservation-fulfillment.util';
 import { UpgradeDialogComponent, UpgradeDialogData, UpgradeDialogResult } from '../upgrade-dialog/upgrade-dialog';
 
@@ -172,6 +173,8 @@ export class AirportPageComponent {
   onSearch(value: string): void {
     this.search$.next(value);
   }
+
+  readonly addOnsLabel = addOnsLabel;
 
   stateLabel(state: AirportState | null): string {
     switch (state) {

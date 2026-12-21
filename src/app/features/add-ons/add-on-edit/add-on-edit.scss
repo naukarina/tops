@@ -1,0 +1,36 @@
+.form-row {
+  display: flex;
+  gap: 1rem;
+  width: 100%;
+  margin-bottom: 1rem;
+
+  > * {
+    flex: 1;
+  }
+
+  > .narrow {
+    flex: 0 0 90px;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.full {
+  width: 100%;
+}
+
+.hint {
+  color: #5f6368;
+  font-size: 13px;
+  margin: 0;
+}

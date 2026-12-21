@@ -26,3 +26,31 @@ mat-form-field {
   border-bottom: 1px solid #e0e0e0;
   padding-bottom: 8px;
 }
+
+.add-ons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.add-on {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 36px;
+}
+
+.add-on-qty {
+  width: 4em;
+  padding: 2px 4px;
+}
+
+.add-on-note,
+.add-on-hint {
+  color: #5f6368;
+  font-size: 12px;
+}
+
+.add-on-hint {
+  margin: 0.5rem 0 0;
+}

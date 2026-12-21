@@ -11,6 +11,7 @@ import { CompanySettingsService } from '../../../core/services/company-settings.
 import { Reservation, ReservationStatus, ReservationType } from '../../reservations/models/reservation.model';
 import { ReservationService } from '../../reservations/services/reservation.service';
 import { plannedByLabel } from '../../reservations/utils/reservation-fulfillment.util';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 
 function parseDay(value: string | null): Date {
   const m = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
@@ -47,7 +48,7 @@ function parseDay(value: string | null): Date {
               <tr>
                 <th>Flight</th>@if (kind === 'departures') { <th>Pickup</th> }
                 <th>Guest</th><th>Pax</th><th>{{ kind === 'arrivals' ? 'To' : 'From' }}</th>
-                <th>Transfer</th><th>Driver / vehicle</th><th>✓</th>
+                <th>Transfer</th><th>Add-ons</th><th>Driver / vehicle</th><th>✓</th>
               </tr>
             </thead>
             <tbody>
@@ -59,6 +60,7 @@ function parseDay(value: string | null): Date {
                   <td class="nowrap">{{ r.pax?.adult ?? 0 }}/{{ r.pax?.child ?? 0 }}/{{ r.pax?.infant ?? 0 }}</td>
                   <td>{{ kind === 'arrivals' ? r.toLocation : r.fromLocation }}</td>
                   <td>{{ r.productName }}<div class="sub">{{ planner(r) }}</div></td>
+                  <td>{{ addOns(r) }}</td>
                   <td>{{ $any(r).fulfillment?.driverName || '' }}<div class="sub">{{ $any(r).fulfillment?.vehicleName || '' }}</div></td>
                   <td class="box"></td>
                 </tr>
@@ -115,6 +117,10 @@ export class AirportPrintComponent {
       ),
     ),
   );
+
+  addOns(r: Reservation): string {
+    return addOnsLabel(r.addons);
+  }
 
   planner(r: Reservation): string {
     return plannedByLabel(r);

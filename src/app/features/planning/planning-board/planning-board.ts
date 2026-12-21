@@ -27,6 +27,7 @@ import {
   ReservationStatus,
 } from '../../reservations/models/reservation.model';
 import { ReservationService } from '../../reservations/services/reservation.service';
+import { addOnsLabel } from '../../add-ons/utils/add-on.util';
 import { hasPendingChange, serviceStart } from '../../reservations/utils/reservation-change.util';
 import { dispatchProblem, needsDispatch } from '../../reservations/utils/reservation-fulfillment.util';
 import { PartnerService } from '../../partners/services/partner.service';
@@ -159,6 +160,7 @@ export class PlanningBoardComponent {
   readonly feature = PLANNING_FEATURE;
   readonly toPlanId = TO_PLAN;
   readonly paxLabel = paxLabel;
+  readonly addOnsLabel = addOnsLabel;
   readonly TripStatus = TripStatus;
 
   date = new Date();

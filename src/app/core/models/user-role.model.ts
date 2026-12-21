@@ -13,12 +13,19 @@ export interface UserRoleOption {
 }
 
 export const SUPER_ADMIN_ROLE = 'superadmin';
+export const ADMIN_ROLE = 'admin';
 
+// Order matters: the header shows the label of the last role a user has.
 export const USER_ROLES: UserRoleOption[] = [
   {
     value: 'salesrep',
     label: 'Sales rep',
     description: 'Listed as a sales rep: hotels, meetings, own bookings and payments, guest letters.',
+  },
+  {
+    value: ADMIN_ROLE,
+    label: 'Admin',
+    description: "Company admin: sees the dashboard on the home page.",
   },
   {
     value: SUPER_ADMIN_ROLE,
@@ -27,3 +34,9 @@ export const USER_ROLES: UserRoleOption[] = [
     superAdminOnly: true,
   },
 ];
+
+/** Admin for the app (dashboard): the admin or the platform admin role. */
+export function isAdminProfile(profile: { roles?: string[] } | null | undefined): boolean {
+  const roles = profile?.roles ?? [];
+  return roles.includes(ADMIN_ROLE) || roles.includes(SUPER_ADMIN_ROLE);
+}

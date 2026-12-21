@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { combineLatest, map, take } from 'rxjs';
-import { SUPER_ADMIN_ROLE } from '../models/user-role.model';
+import { isAdminProfile } from '../models/user-role.model';
 import { AccessLevelWeight } from '../models/user-profile.model';
 import { AppFeatureService } from '../services/app-feature.service';
 import { UserProfileService } from './user-profile.service';
@@ -31,9 +31,7 @@ export const homeGuard: CanActivateFn = () => {
   ]).pipe(
     map(([profile, features]) => {
       if (!profile) return true;
-      const isAdmin =
-        profile.roles?.includes(SUPER_ADMIN_ROLE) || profile.permissions?.['app-features'] === 'admin';
-      if (isAdmin) return true;
+      if (isAdminProfile(profile)) return true;
 
       // Only keys with a route of their own: an unknown path falls back to /home and would loop.
       const routed = new Set(router.config.map((r) => r.path));

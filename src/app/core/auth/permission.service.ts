@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { UserProfileService } from './user-profile.service';
 import { AccessLevel, AccessLevelWeight } from '../models/user-profile.model';
-import { SUPER_ADMIN_ROLE } from '../models/user-role.model';
+import { isAdminProfile } from '../models/user-role.model';
 
 @Injectable({ providedIn: 'root' })
 export class PermissionService {
@@ -28,17 +28,8 @@ export class PermissionService {
     );
   }
 
-  /**
-   * Company admin (admin on 'app-features', as the Cloud Functions check) or platform admin
-   * (the superadmin role).
-   */
+  /** Company admin or platform admin; see isAdminProfile. */
   isAdmin(): Observable<boolean> {
-    return this.userProfileService.userProfile$.pipe(
-      map(
-        (profile) =>
-          !!profile &&
-          (profile.roles?.includes(SUPER_ADMIN_ROLE) || profile.permissions?.['app-features'] === 'admin'),
-      ),
-    );
+    return this.userProfileService.userProfile$.pipe(map((profile) => isAdminProfile(profile)));
   }
 }

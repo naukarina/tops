@@ -64,6 +64,11 @@
   color: #8d6e00;
 }
 
+.chip.st-semi_finalized {
+  background: #e0f2f1;
+  color: #00695c;
+}
+
 .chip.st-finalized {
   background: #e3f2fd;
   color: #0d47a1;
@@ -284,4 +289,9 @@
 }
 .so-grid.is-loading {
   opacity: 0.55;
+}
+
+.muted {
+  color: #5f6368;
+  font-size: 12px;
 }

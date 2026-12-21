@@ -24,12 +24,14 @@ import { PAYMENT_METHOD_LABELS, Payment } from '../models/payment.model';
 import { PaymentService } from '../services/payment.service';
 import { PAYMENT_STATE_LABELS, PaymentSummary, summarizePayments } from '../utils/payment-check.util';
 import { PaymentDialogComponent, PaymentDialogData, PaymentDialogResult } from '../payment-dialog/payment-dialog';
+import { DownPaymentStatus, downPaymentStatus } from '../../sales-orders/utils/down-payment.util';
 
 interface Vm {
   order: SalesOrder; // live
   payments: Payment[];
   creditNotes: CreditNote[];
   summary: PaymentSummary;
+  downPayment: DownPaymentStatus | null; // semi-finalized orders
 }
 
 /** Payments and credit notes of one sales order: balance, add / edit / delete payments, issue credit notes. */
@@ -66,6 +68,21 @@ interface Vm {
         </button>
       </div>
 
+      @if (vm.downPayment; as dp) {
+        <div class="down-payment" [class.met]="dp.met" [class.overdue]="dp.overdue">
+          <mat-icon inline>{{ dp.met ? 'check_circle' : dp.overdue ? 'error' : 'savings' }}</mat-icon>
+          <span>
+            Down payment {{ vm.order.currencyName }} {{ dp.amount | number: '1.2-2' }}:
+            @if (dp.met) {
+              <strong>received</strong>. The order can be finalized when the services are confirmed.
+            } @else {
+              {{ dp.received | number: '1.2-2' }} received, <strong>{{ dp.outstanding | number: '1.2-2' }} to receive</strong>
+              @if (dp.dueDate) { by {{ dp.dueDate | date: 'dd MMM yyyy' }}{{ dp.overdue ? ' (overdue)' : '' }} }.
+              Add it as a payment when it comes in.
+            }
+          </span>
+        </div>
+      }
       @for (w of vm.summary.warnings; track w) {
         <div class="warning"><mat-icon inline>warning</mat-icon> {{ w }}</div>
       }
@@ -130,6 +147,9 @@ interface Vm {
      .s-partly_paid, .s-unpaid { background: #fff3e0; color: #e65100; }
      .s-overpaid { background: #ffebee; color: #b71c1c; }
      .totals { font-size: 13px; color: #37474f; }
+     .down-payment { display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; padding: 6px 10px; border-radius: 4px; background: #e0f2f1; color: #00695c; font-size: 13px; }
+     .down-payment.met { background: #e8f5e9; color: #1b5e20; }
+     .down-payment.overdue { background: #ffebee; color: #b71c1c; }
      .warning { margin-top: 6px; padding: 4px 8px; border-radius: 4px; background: #fff3e0; color: #e65100; font-size: 12px; }
      .empty { color: #5f6368; font-size: 13px; }
      table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
@@ -175,6 +195,7 @@ export class SalesOrderPaymentsComponent implements OnChanges {
           summary: summarizePayments(live, sorted, rate),
         };
       }),
+      map((vm) => ({ ...vm, downPayment: downPaymentStatus(vm.order, vm.summary.paid) })),
     );
   }
 
@@ -182,7 +203,8 @@ export class SalesOrderPaymentsComponent implements OnChanges {
     const result = await this.open({
       payment: null,
       defaultCurrency: vm.order.currencyName,
-      defaultAmount: vm.summary.balance,
+      // While a down payment is awaited, offer what is still missing of it.
+      defaultAmount: vm.downPayment && !vm.downPayment.met ? vm.downPayment.outstanding : vm.summary.balance,
       allowRefund: true,
     });
     if (!result) return;

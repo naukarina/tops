@@ -14,6 +14,7 @@ import { distinctUntilChanged, filter, map, switchMap, take } from 'rxjs/operato
 
 import { SalesOrder, SalesOrderStatus } from '../models/sales-order.model';
 import { searchKeyFor, searchKeys } from '../../../core/utils/search-keys';
+import { downPaymentProblem } from '../utils/down-payment.util';
 import {
   SalesOrderSearch,
   filterSalesOrders,
@@ -209,7 +210,45 @@ export class SalesOrderService extends BaseService<SalesOrder> {
   }
 
   /**
-   * FINALIZED → DRAFT so it can be changed again.
+   * DRAFT → SEMI_FINALIZED: the booking is confirmed and waits for a down
+   * payment of `amount` (order currency). Also changes the down payment of an
+   * order that is already semi-finalized. The order stays editable.
+   */
+  async semiFinalize(order: SalesOrder, amount: number, dueDate: Date | null): Promise<void> {
+    if (order.status !== SalesOrderStatus.DRAFT && order.status !== SalesOrderStatus.SEMI_FINALIZED) {
+      throw new Error('Only draft orders can be semi-finalized');
+    }
+    if (order.cancellation) throw new Error('The order is cancelled');
+    const reservations = await firstValueFrom(this.reservationService.getBySalesOrder(order.id));
+    if (!reservations.some((r) => r.status !== ReservationStatus.CANCELLED)) {
+      throw new Error('The order has no reservations');
+    }
+    const problem = downPaymentProblem(amount, order.totalPrice ?? 0);
+    if (problem) throw new Error(problem);
+
+    const profile = this.authService.currentUserProfile!;
+    await this.commitBatch([
+      this.updateOp(order.id, {
+        status: SalesOrderStatus.SEMI_FINALIZED,
+        downPayment: {
+          amount: Math.round(amount * 100) / 100,
+          dueDate: dueDate ? Timestamp.fromDate(dueDate) : null,
+          setAt: Timestamp.now(),
+          setBy: profile.id,
+          setByName: profile.displayName,
+        },
+      }),
+    ]);
+  }
+
+  /** SEMI_FINALIZED → DRAFT. The down payment asked is kept, to be offered again. */
+  async backToDraft(order: SalesOrder): Promise<void> {
+    if (order.status !== SalesOrderStatus.SEMI_FINALIZED) throw new Error('Only semi-finalized orders go back to draft');
+    await this.commitBatch([this.updateOp(order.id, { status: SalesOrderStatus.DRAFT })]);
+  }
+
+  /**
+   * FINALIZED → DRAFT (or SEMI_FINALIZED when it asked a down payment) so it can be changed again.
    * TODO: refuse once an invoice exists; corrections then go through a credit note.
    */
   async reopen(order: SalesOrder): Promise<void> {
@@ -219,7 +258,7 @@ export class SalesOrderService extends BaseService<SalesOrder> {
     }
     await this.commitBatch([
       this.updateOp(order.id, {
-        status: SalesOrderStatus.DRAFT,
+        status: order.downPayment ? SalesOrderStatus.SEMI_FINALIZED : SalesOrderStatus.DRAFT,
         finalizedAt: null,
         finalizedBy: null,
         finalizedByName: null,

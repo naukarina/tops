@@ -48,6 +48,10 @@
             <span class="n">{{ collectedTotalBase(vm) | number: '1.0-0' }}</span>
             <span class="label">{{ baseCurrency }} with sales reps</span>
         </button>
+        <button type="button" class="tile" [class.active]="tab === 6" [class.todo]="downPaymentsDue(vm).length" (click)="tab = 6">
+            <span class="n">{{ downPaymentsDue(vm).length }}</span>
+            <span class="label">Down payments due</span>
+        </button>
     </div>
 
     <mat-tab-group animationDuration="0ms" class="tabs" [(selectedIndex)]="tab">
@@ -463,6 +467,65 @@
                         <tr><td colspan="7" class="empty">No remittances yet.</td></tr>
                         }
                     </tbody>
+                </table>
+            </section>
+        </mat-tab>
+
+        <!-- 7. Semi-finalized orders waiting for their down payment -->
+        <mat-tab label="Down payments">
+            <section class="card">
+                <p class="hint">Semi-finalized orders whose down payment has not come in. Add the payment on the
+                    order when it arrives; the order then leaves this list.</p>
+                @let dpRows = downPaymentsDue(vm);
+                <table class="grid">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Guest / partner</th>
+                            <th>Due</th>
+                            <th class="num">Down payment</th>
+                            <th class="num">Received</th>
+                            <th class="num">To receive</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (r of dpRows; track r.order.id) {
+                        <tr>
+                            <td class="nowrap"><a [routerLink]="['/sales-orders', 'edit', r.order.id]">{{ orderNo(r.order) }}</a></td>
+                            <td>
+                                <div>{{ r.order.guestName || '—' }}</div>
+                                <div class="muted">{{ r.order.partnerName }}</div>
+                            </td>
+                            <td class="nowrap" [class.late]="r.downPayment.overdue">
+                                @if (r.downPayment.dueDate) {
+                                {{ r.downPayment.dueDate | date: 'dd MMM yyyy' }}{{ r.downPayment.overdue ? ' (overdue)' : '' }}
+                                } @else { <span class="muted">No date · asked {{ ago(r.daysSince) }} ago</span> }
+                            </td>
+                            <td class="num">{{ r.order.currencyName }} {{ r.downPayment.amount | number: '1.2-2' }}</td>
+                            <td class="num">{{ r.downPayment.received | number: '1.2-2' }}</td>
+                            <td class="num strong">{{ r.downPayment.outstanding | number: '1.2-2' }}</td>
+                            <td class="actions">
+                                <a mat-stroked-button [routerLink]="['/sales-orders', 'edit', r.order.id]">Open</a>
+                            </td>
+                        </tr>
+                        } @empty {
+                        <tr><td colspan="7" class="empty">No down payment is awaited.</td></tr>
+                        }
+                    </tbody>
+                    @if (dpRows.length) {
+                    <tfoot>
+                        <tr>
+                            <td colspan="5">{{ dpRows.length }} order(s)</td>
+                            <td class="num">
+                                @for (t of downPaymentTotals(dpRows); track t.currencyName) {
+                                <div>{{ t.currencyName }} {{ t.amount | number: '1.2-2' }}</div>
+                                }
+                            </td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                    }
                 </table>
             </section>
         </mat-tab>

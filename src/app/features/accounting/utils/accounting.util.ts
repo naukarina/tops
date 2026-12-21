@@ -5,10 +5,12 @@ import { PaymentState, PaymentSummary, summarizePayments } from '../../payments/
 import { PurchaseOrder, PurchaseOrderStatus } from '../../purchase-orders/models/purchase-order.model';
 import { Remittance } from '../../sales-reps/models/sales-rep.model';
 import { SalesOrder, SalesOrderStatus } from '../../sales-orders/models/sales-order.model';
+import { DownPaymentStatus, downPaymentStatus } from '../../sales-orders/utils/down-payment.util';
 
 /**
  * The daily finance lists, computed from plain data so they can be tested:
- * - to finalize: draft orders whose services are over (finalizing = ready to invoice)
+ * - to finalize: draft and semi-finalized orders whose services are over (finalizing = ready to invoice)
+ * - down payments due: semi-finalized orders whose down payment is not received yet
  * - to invoice: finalized orders whose invoice was not sent yet
  * - open balances: finalized orders not fully paid (or overpaid)
  * - POs to pay: issued or invoiced purchase orders
@@ -25,6 +27,10 @@ export interface OrderRow {
   endDate: Date | null; // departure (or arrival) date
   servicesOver: boolean; // endDate before today
   daysSince: number | null; // since the end of services, finalizing or sending, depending on the list
+}
+
+export interface DownPaymentRow extends OrderRow {
+  downPayment: DownPaymentStatus;
 }
 
 export interface PurchaseOrderRow {
@@ -70,6 +76,7 @@ export interface AccountingInput {
 
 export interface AccountingLists {
   toFinalize: OrderRow[];
+  downPaymentsDue: DownPaymentRow[];
   toInvoice: OrderRow[];
   groupInvoicesToSend: GroupInvoice[];
   openBalances: OrderRow[];
@@ -109,12 +116,27 @@ export function buildAccountingLists(input: AccountingInput): AccountingLists {
   const time = (d: Date | null) => d?.getTime() ?? Number.MAX_SAFE_INTEGER;
 
   const toFinalize = input.orders
-    .filter((o) => o.status === SalesOrderStatus.DRAFT && !o.cancellation)
+    .filter((o) => (o.status === SalesOrderStatus.DRAFT || o.status === SalesOrderStatus.SEMI_FINALIZED) && !o.cancellation)
     .map((o) => {
       const r = rowOf(o);
       return { ...r, daysSince: r.servicesOver ? daysBetween(r.endDate, today) : null };
     })
     .sort((a, b) => time(a.endDate) - time(b.endDate));
+
+  // Overdue first, then by due date (none last), then the oldest asked.
+  const downPaymentsDue = input.orders
+    .filter((o) => o.status === SalesOrderStatus.SEMI_FINALIZED && !o.cancellation)
+    .map((o) => {
+      const row = rowOf(o);
+      return { ...row, downPayment: downPaymentStatus(o, row.summary.paid, today)!, daysSince: daysBetween(o.downPayment?.setAt?.toDate(), today) };
+    })
+    .filter((r) => r.downPayment && !r.downPayment.met)
+    .sort(
+      (a, b) =>
+        Number(b.downPayment.overdue) - Number(a.downPayment.overdue) ||
+        time(a.downPayment.dueDate) - time(b.downPayment.dueDate) ||
+        (b.daysSince ?? 0) - (a.daysSince ?? 0),
+    );
 
   const finalized = input.orders.filter((o) => o.status === SalesOrderStatus.FINALIZED);
 
@@ -204,6 +226,7 @@ export function buildAccountingLists(input: AccountingInput): AccountingLists {
 
   return {
     toFinalize,
+    downPaymentsDue,
     toInvoice,
     groupInvoicesToSend,
     openBalances,

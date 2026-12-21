@@ -4,4 +4,7 @@ export interface ColumnDefinition<T> {
   header: string; // Text for the header cell
   cell: (element: T) => any; // Function to get the cell value
   isSortable?: boolean; // Whether the column should have sorting enabled
+  subCell?: (element: T) => string | null | undefined; // optional second, smaller line under the value
+  align?: 'start' | 'end'; // 'end' for amounts
+  nowrap?: boolean; // keep the value on one line
 }

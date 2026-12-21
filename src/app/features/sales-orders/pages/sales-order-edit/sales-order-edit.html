@@ -12,7 +12,7 @@
                 </h1>
                 <div class="chips">
                     @if (order) {
-                    <span class="chip" [class]="'chip st-' + (order.status || 'DRAFT').toLowerCase()">{{ order.status }}</span>
+                    <span class="chip" [class]="'chip st-' + (order.status || 'DRAFT').toLowerCase()">{{ statusLabels[order.status || 'DRAFT'] }}</span>
                     }
                     <span class="chip cat">{{ isSalesRepOrder ? 'Sales-rep booking' : 'Booking' }}</span>
                     @if (soFormControls.guestName.value) { <span class="guest-name">{{ soFormControls.guestName.value }}</span> }
@@ -28,6 +28,25 @@
             </button>
             }
             @if (order?.status === 'DRAFT' && !isLocked) {
+            <span [matTooltip]="semiFinalizeProblem ?? ''" [matTooltipDisabled]="!semiFinalizeProblem">
+                <button mat-stroked-button type="button" [disabled]="!!semiFinalizeProblem || busy"
+                    (click)="semiFinalizeOrder()">
+                    <mat-icon>savings</mat-icon> Semi-finalize
+                </button>
+            </span>
+            }
+            @if (order?.status === 'SEMI_FINALIZED' && !isLocked) {
+            <button mat-stroked-button type="button" [disabled]="busy" (click)="backToDraft()"
+                *appHasAccess="['sales-orders', 'admin']">
+                <mat-icon>undo</mat-icon> Back to draft
+            </button>
+            <button mat-stroked-button type="button" [disabled]="!!semiFinalizeProblem || busy"
+                [matTooltip]="semiFinalizeProblem ?? ''" [matTooltipDisabled]="!semiFinalizeProblem"
+                (click)="semiFinalizeOrder()">
+                <mat-icon>savings</mat-icon> Down payment
+            </button>
+            }
+            @if ((order?.status === 'DRAFT' || order?.status === 'SEMI_FINALIZED') && !isLocked) {
             <span [matTooltip]="finalizeProblem ?? ''" [matTooltipDisabled]="!finalizeProblem">
                 <button mat-stroked-button color="primary" type="button" [disabled]="!!finalizeProblem || busy"
                     (click)="finalizeOrder()">
@@ -82,11 +101,6 @@
                         </mat-select>
                     </mat-form-field>
                     }
-                    <div class="wide">
-                        <app-searchable-select label="Paid by" formControlName="partnerId" [options]="partners$"
-                            subscriptSizing="dynamic"
-                            [searchable]="true" optionValue="id" optionText="name"></app-searchable-select>
-                    </div>
                     <mat-form-field appearance="outline" subscriptSizing="dynamic">
                         <mat-label>Currency</mat-label>
                         <mat-select formControlName="currencyName" required>
@@ -196,7 +210,14 @@
                     @for (s of reservationSummary; track s.label) {
                     <dt class="indent">{{ s.label }}</dt><dd>{{ s.count }}</dd>
                     }
-                    @if (soFormControls.partnerName.value) { <dt>Paid by</dt><dd>{{ soFormControls.partnerName.value }}</dd> }
+                    @if (order?.status === 'SEMI_FINALIZED' && order?.downPayment; as dp) {
+                    <dt>Down payment</dt>
+                    <dd>
+                        {{ order?.currencyName }} {{ dp.amount | number: '1.2-2' }}
+                        @if (dp.dueDate) { <div class="muted">due {{ dp.dueDate.toDate() | date: 'dd MMM yyyy' }}</div> }
+                    </dd>
+                    }
+                    @if (isSalesRepOrder && order?.partnerName) { <dt>Partner</dt><dd>{{ order?.partnerName }}</dd> }
                     @if (soFormControls.tourOperatorName.value) { <dt>Tour operator</dt><dd>{{ soFormControls.tourOperatorName.value }}</dd> }
                     @if (soFormControls.fileRef.value) { <dt>File ref.</dt><dd>{{ soFormControls.fileRef.value }}</dd> }
                     @if (soFormControls.guestArrivalDate.value) {

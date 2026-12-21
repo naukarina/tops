@@ -8,12 +8,18 @@ import {
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { BehaviorSubject, Observable, Subject, combineLatest, firstValueFrom, map, shareReplay, startWith } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, firstValueFrom, map, shareReplay } from 'rxjs';
 import { first, takeUntil } from 'rxjs/operators';
 import { Guest } from '../../../guests/models/guest.model';
 import { Partner, PartnerType } from '../../../partners/models/partner.model';
 import { PartnerService } from '../../../partners/services/partner.service';
-import { SalesOrder, SalesOrderCategory, SalesOrderStatus } from '../../models/sales-order.model';
+import { SALES_ORDER_STATUS_LABELS, SalesOrder, SalesOrderCategory, SalesOrderStatus } from '../../models/sales-order.model';
+import { PaymentService } from '../../../payments/services/payment.service';
+import { summarizePayments } from '../../../payments/utils/payment-check.util';
+import {
+  DownPaymentDialogComponent,
+  DownPaymentDialogData,
+} from '../../components/down-payment-dialog/down-payment-dialog';
 import { SalesOrderService } from '../../services/sales-order.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { CurrencyName } from '../../../../core/models/currency.model';
@@ -41,7 +47,6 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 // Shared Components
 import { CommonModule } from '@angular/common';
-import { SearchableSelectComponent } from '../../../../shared/components/searchable-select/searchable-select';
 
 // --- IMPORT NEW UTILS AND INTERFACE ---
 import { GuestForm } from '../../../guests/guest.form.model';
@@ -74,8 +79,6 @@ import {
 
 // Form Interface
 export interface SalesOrderForm {
-  partnerId: FormControl<string | null>;
-  partnerName: FormControl<string | null>;
   guestMode: FormControl<'existing' | 'new'>;
   guestId: FormControl<string | null>;
 
@@ -111,7 +114,6 @@ export interface SalesOrderForm {
     MatIconModule,
     MatSelectModule,
     MatDatepickerModule,
-    SearchableSelectComponent,
     MatRadioModule,
     MatDividerModule,
     MatDialogModule,
@@ -138,13 +140,17 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
   private authService = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private paymentService = inject(PaymentService);
+
+  readonly statusLabels = SALES_ORDER_STATUS_LABELS;
 
   salesOrderForm!: FormGroup; // Use base FormGroup
   isEditMode = false;
   private soId: string | null = null;
 
   // Data Observables
-  partners$: Observable<Partner[]>;
+  /** Partners of type SALES_REP: the partner of sales-rep bookings. */
+  private salesRepPartners$: Observable<Partner[]>;
   tourOperators$: Observable<Partner[]>;
   hotels$: Observable<Partner[]>; // <-- ADDED
 
@@ -201,15 +207,10 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
   constructor() {
     // One partners listener for the page, shared by every list below (and the guest form).
     const allPartners$ = this.partnerService.getAll().pipe(shareReplay({ bufferSize: 1, refCount: true }));
-    // Sales-rep bookings are often paid by the guest: offer the sales-rep partners too.
-    this.partners$ = combineLatest([allPartners$, this.category$]).pipe(
-      map(([partners, category]) =>
+    this.salesRepPartners$ = allPartners$.pipe(
+      map((partners) =>
         partners
-          .filter(
-            (p) =>
-              p.type === PartnerType.TOUR_OPERATOR ||
-              (category === SalesOrderCategory.SALESREP && p.type === PartnerType.SALES_REP),
-          )
+          .filter((p) => p.type === PartnerType.SALES_REP)
           .sort((a, b) => a.name.localeCompare(b.name)),
       ),
     );
@@ -243,12 +244,6 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
 
     // --- UPDATED: Form definition ---
     this.salesOrderForm = this.fb.group({
-      partnerId: this.fb.control<string | null>(null, Validators.required),
-      partnerName: this.fb.control<string | null>({
-        value: null,
-        disabled: true,
-      }),
-
       guestMode: this.fb.control<'existing' | 'new'>('existing', {
         nonNullable: true,
       }),
@@ -351,18 +346,7 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
         }
       });
 
-    // --- 3. Handle Partner Selection ---
-    this.soFormControls.partnerId.valueChanges
-      .pipe(takeUntil(this._onDestroy), startWith(this.soFormControls.partnerId.value))
-      .subscribe(async (id) => {
-        if (id) {
-          const partners = await firstValueFrom(this.partners$);
-          const selected = partners.find((p) => p.id === id);
-          this.soFormControls.partnerName.setValue(selected?.name || null);
-        }
-      });
-
-    // --- 4. Handle Tour Operator Selection (for new guest) ---
+    // --- 3. Handle Tour Operator Selection (for new guest) ---
     // This is now handled *inside* the GuestFormComponent
   }
 
@@ -605,6 +589,52 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
     });
   }
 
+  /** Why Semi-finalize (or changing the down payment) is not possible right now, or null when it is. */
+  get semiFinalizeProblem(): string | null {
+    if (!this.order) return 'Save the order first';
+    if (this.hasUnsavedChanges) return 'Save your changes first';
+    if (this.activeReservationCount === 0) return 'The order has no reservations';
+    if (!(this.order.totalPrice > 0)) return 'The order total is 0';
+    return null;
+  }
+
+  /** Asks the down payment, then semi-finalizes the order (or changes its down payment). */
+  async semiFinalizeOrder(): Promise<void> {
+    const order = this.order;
+    if (!order || this.semiFinalizeProblem) return;
+    const [payments, rate] = await Promise.all([
+      firstValueFrom(this.paymentService.getBySalesOrder(order.id)),
+      this.paymentService.rateFor(order.currencyName).catch(() => 1),
+    ]);
+    const data: DownPaymentDialogData = {
+      currencyName: order.currencyName,
+      orderTotal: order.totalPrice,
+      paid: summarizePayments(order, payments, rate).paid,
+      amount: order.downPayment?.amount ?? null,
+      dueDate: order.downPayment?.dueDate?.toDate() ?? null,
+      changing: order.status === SalesOrderStatus.SEMI_FINALIZED,
+    };
+    const result = await firstValueFrom(
+      this.dialog.open(DownPaymentDialogComponent, { data, width: '520px' }).afterClosed(),
+    );
+    if (!result) return;
+    await this.runLifecycle(async () => {
+      await this.salesOrderService.semiFinalize(order, result.amount, result.dueDate);
+      this.notificationService.showSuccess(
+        data.changing ? 'Down payment updated.' : 'Sales order semi-finalized: waiting for the down payment.',
+      );
+    });
+  }
+
+  async backToDraft(): Promise<void> {
+    if (!this.order) return;
+    if (!confirm('Put this sales order back to draft? The down payment asked is kept for later.')) return;
+    await this.runLifecycle(async () => {
+      await this.salesOrderService.backToDraft(this.order!);
+      this.notificationService.showSuccess('Sales order back to draft.');
+    });
+  }
+
   async reopenOrder(): Promise<void> {
     if (!this.order) return;
     if (!confirm('Reopen this sales order so it can be changed again?')) return;
@@ -703,8 +733,6 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
 
       // --- Step 2: Build Sales Order Payload ---
       const soPayload: Partial<SalesOrder> = {
-        partnerId: formValue.partnerId!,
-        partnerName: formValue.partnerName!,
         currencyName: formValue.currencyName!,
         totalPrice: formValue.totalPrice!,
         remarks: formValue.remarks ?? null,
@@ -740,6 +768,19 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
 
       // Total is derived from reservations (disabled control; included via getRawValue).
       soPayload.totalPrice = formValue.totalPrice ?? 0;
+
+      // The partner is not chosen: the guest's tour operator, or the sales-rep partner.
+      const partner = await this.resolvePartner(soPayload);
+      if (!partner) {
+        this.notificationService.showError(
+          this.isSalesRepOrder
+            ? 'No sales-rep partner exists: add a partner of type Sales rep first.'
+            : "The guest's tour operator is required.",
+        );
+        return;
+      }
+      soPayload.partnerId = partner.id;
+      soPayload.partnerName = partner.name;
 
       // Sales-rep bookings record who sold them.
       if (this.isSalesRepOrder) {
@@ -796,6 +837,29 @@ export class SalesOrderEditComponent implements OnInit, OnDestroy, HasUnsavedCha
       console.error('Error saving sales order:', error);
       this.notificationService.showError(error.message || 'Failed to save sales order.');
     }
+  }
+
+  /**
+   * The order's partner: the guest's tour operator for reservation bookings,
+   * the sales-rep partner for sales-rep bookings (the one already on the order
+   * if it is still a sales-rep partner, else the first one).
+   */
+  private async resolvePartner(
+    soPayload: Partial<SalesOrder>,
+  ): Promise<{ id: string; name: string } | null> {
+    if (this.isSalesRepOrder) {
+      const partners = (await firstValueFrom(this.salesRepPartners$)) ?? [];
+      const p = partners.find((x) => x.id === this.order?.partnerId) ?? partners[0];
+      return p ? { id: p.id, name: p.name } : null;
+    }
+    const id = soPayload.tourOperatorId;
+    if (!id) return null;
+    let name = soPayload.tourOperatorName ?? null;
+    if (!name) {
+      const ops = (await firstValueFrom(this.tourOperators$)) ?? [];
+      name = ops.find((p) => p.id === id)?.name ?? null;
+    }
+    return { id, name: name ?? '' };
   }
 
   /**

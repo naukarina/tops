@@ -38,6 +38,8 @@
     "@angular/router": "^20.3.0",
     "bootstrap": "^5.3.8",
     "chart.js": "^4.5.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "ngx-mat-select-search": "^8.0.2",
     "papaparse": "^5.5.3",
     "quill": "^2.0.3",

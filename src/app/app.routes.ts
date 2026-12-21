@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard, b2bGuard } from './core/auth/auth-guard';
 import { featureGuard } from '@core/auth/feature.guard';
+import { homeGuard } from '@core/auth/home.guard';
 import { extensionRoutes } from './core/extension-points/extension.guard';
 import { ALL_EXTENSIONS } from './extensions';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
@@ -14,7 +15,7 @@ export const routes: Routes = [
   {
     path: 'home',
     loadComponent: () => import('./features/home/home').then((m) => m.HomeComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, homeGuard],
     data: { breadcrumb: 'Home' },
   },
   {

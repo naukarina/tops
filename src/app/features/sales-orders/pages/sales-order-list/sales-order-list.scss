@@ -21,3 +21,23 @@ app-data-table ::ng-deep {
     white-space: nowrap;
   }
 }
+
+// Room between the amounts and the sticky action buttons.
+app-data-table ::ng-deep td.mat-column-totalPrice,
+app-data-table ::ng-deep th.mat-column-totalPrice {
+  padding-right: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+// Three row actions (edit, cancel, documents): compact, so all columns fit beside them.
+app-data-table ::ng-deep {
+  .action-buttons {
+    gap: 0;
+  }
+
+  td.mat-column-actions .mat-mdc-icon-button {
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+  }
+}

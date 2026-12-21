@@ -6,10 +6,12 @@
             <span matListItemTitle>Accommodation Prices</span>
         </a>
         } @else {
+        @if (isAdmin$ | async) {
         <a mat-list-item routerLink="/home" routerLinkActive="active-link" [routerLinkActiveOptions]="{ exact: true }">
             <mat-icon matListItemIcon>dashboard</mat-icon>
             <span matListItemTitle>Dashboard</span>
         </a>
+        }
 
         @if (navItems$ | async; as navItems) {
         @for (item of navItems; track item.id) {

@@ -27,7 +27,7 @@ import { PurchaseOrderService } from '../../purchase-orders/services/purchase-or
 import { RemittanceService, SalesRepDirectoryService } from '../../sales-reps/services/sales-rep.services';
 import { SalesOrder } from '../../sales-orders/models/sales-order.model';
 import { SalesOrderService } from '../../sales-orders/services/sales-order.service';
-import { AccountingLists, OrderRow, buildAccountingLists } from '../utils/accounting.util';
+import { AccountingLists, DownPaymentRow, OrderRow, buildAccountingLists } from '../utils/accounting.util';
 
 /** Feature key of the page: 'readonly' to see the lists, 'user' to mark invoices as sent. */
 export const ACCOUNTING_FEATURE = 'accounting';
@@ -123,6 +123,10 @@ export class AccountingPageComponent {
     return vm.toFinalize.filter((r) => (!this.onlyServicesOver || r.servicesOver || !r.endDate) && this.orderMatches(r.order));
   }
 
+  downPaymentsDue(vm: AccountingLists): DownPaymentRow[] {
+    return vm.downPaymentsDue.filter((r) => this.orderMatches(r.order));
+  }
+
   toInvoice(vm: AccountingLists): OrderRow[] {
     return vm.toInvoice.filter((r) => this.orderMatches(r.order));
   }
@@ -177,6 +181,10 @@ export class AccountingPageComponent {
 
   orderTotals(rows: OrderRow[]): CurrencyTotal[] {
     return this.byCurrency(rows.map((r) => ({ currencyName: r.order.currencyName, amount: r.summary.total })));
+  }
+
+  downPaymentTotals(rows: DownPaymentRow[]): CurrencyTotal[] {
+    return this.byCurrency(rows.map((r) => ({ currencyName: r.order.currencyName, amount: r.downPayment.outstanding })));
   }
 
   poTotals(vm: AccountingLists): CurrencyTotal[] {

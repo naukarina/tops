@@ -12,6 +12,7 @@ import { AppFeatureService } from '../services/app-feature.service';
 import { AppFeature } from '../models/app-feature.model';
 import { Observable, map } from 'rxjs';
 import { UserProfileService } from '../auth/user-profile.service';
+import { PermissionService } from '../auth/permission.service';
 
 @Component({
   selector: 'app-sidenav',
@@ -27,6 +28,9 @@ export class SidenavComponent {
   isB2b$: Observable<boolean> = inject(UserProfileService).userProfile$.pipe(
     map((profile) => profile?.b2bMerchantId != null),
   );
+
+  // Only company admins and platform admins see the dashboard
+  isAdmin$: Observable<boolean> = inject(PermissionService).isAdmin();
 
   // Fetch active features and sort them by the 'order' property
   navItems$: Observable<AppFeature[]> = this.featureService

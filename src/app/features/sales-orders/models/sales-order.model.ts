@@ -5,6 +5,8 @@ import { CurrencyName } from '@core/models/currency.model';
 
 export enum SalesOrderStatus {
   DRAFT = 'DRAFT',
+  // Confirmed with a down payment asked (see downPayment); still editable, finalized later.
+  SEMI_FINALIZED = 'SEMI_FINALIZED',
   FINALIZED = 'FINALIZED',
   CANCELLED = 'CANCELLED',
 }
@@ -27,8 +29,23 @@ export interface SalesOrderCancellation {
   completedAt: Timestamp | null;
 }
 
+/**
+ * The down payment asked when the order is semi-finalized, in the order's
+ * currency. What has been received comes from the order's payments (no
+ * separate record), so adding a payment is all it takes to settle it.
+ */
+export interface SalesOrderDownPayment {
+  amount: number;
+  dueDate: Timestamp | null;
+  setAt: Timestamp;
+  setBy: string;
+  setByName: string;
+}
+
 export interface SalesOrder extends BaseDocument {
   cancellation?: SalesOrderCancellation | null;
+  // Set when semi-finalized; kept when going back to draft so it is offered again.
+  downPayment?: SalesOrderDownPayment | null;
   // Category SALESREP: the rep who sold it (collects payments, gets commission).
   salesRepUserId?: string | null;
   salesRepName?: string | null;
@@ -71,3 +88,10 @@ export interface SalesOrder extends BaseDocument {
 
   remarks: string | null; // <-- MODIFIED
 }
+
+export const SALES_ORDER_STATUS_LABELS: Record<SalesOrderStatus, string> = {
+  [SalesOrderStatus.DRAFT]: 'Draft',
+  [SalesOrderStatus.SEMI_FINALIZED]: 'Semi-finalized',
+  [SalesOrderStatus.FINALIZED]: 'Finalized',
+  [SalesOrderStatus.CANCELLED]: 'Cancelled',
+};

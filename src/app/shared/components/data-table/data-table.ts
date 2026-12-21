@@ -12,6 +12,7 @@ import {
   inject,
   computed,
   signal,
+  TemplateRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -77,6 +78,8 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
   @Input() dataInput: Observable<T[]> | T[] = [];
   @Input() enableExport: boolean = true; // Defaults to true so existing pages don't break
   @Output() exportAction = new EventEmitter<T[]>();
+  /** Columns the CSV export writes, when they differ from the displayed ones (e.g. details shown as second lines). */
+  @Input() exportColumns?: string[];
   @Input() columnDefinitions: ColumnDefinition<T>[] = [];
   @Input() set displayedColumnsInput(cols: string[]) {
     this._displayedColumnsInput = cols;
@@ -109,6 +112,8 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
   @Input() newButtonText = 'Add New';
   @Input({ required: true }) featureName!: string;
 
+  /** Extra per-row actions (e.g. a menu), shown after the built-in buttons. Context: $implicit = the row. */
+  @Input() rowActions?: TemplateRef<{ $implicit: T }>;
   @Output() deleteAction = new EventEmitter<T>();
 
   dataSource = new MatTableDataSource<T>();
@@ -178,7 +183,7 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
     // Ensure actions column is added if needed (based on the original logic)
     if (
       !this.displayedColumns.includes('actions') &&
-      (!!this.viewRoute || !!this.editRoute || this.enableDelete)
+      (!!this.viewRoute || !!this.editRoute || this.enableDelete || !!this.rowActions)
     ) {
       this.displayedColumns.push('actions');
     }
@@ -350,7 +355,7 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
   get showActionsColumn(): boolean {
     return (
       this.displayedColumns.includes('actions') &&
-      (!!this.viewRoute || !!this.editRoute || this.enableDelete)
+      (!!this.viewRoute || !!this.editRoute || this.enableDelete || !!this.rowActions)
     );
   }
 
@@ -428,9 +433,8 @@ export class DataTableComponent<T> implements OnInit, OnChanges, AfterViewInit, 
     }
 
     const dataToExport = this.selection.selected;
-    const columns = this.columnDefinitions.filter((cd) =>
-      this._displayedColumnsInput.includes(cd.columnDef),
-    ); // Use the input columns
+    const wanted = this.exportColumns ?? this._displayedColumnsInput;
+    const columns = this.columnDefinitions.filter((cd) => wanted.includes(cd.columnDef));
 
     // 1. Create Headers
     const headers = columns.map((col) => `"${col.header.replace(/"/g, '""')}"`).join(',');

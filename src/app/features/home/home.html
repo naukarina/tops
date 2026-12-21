@@ -1,5 +1,12 @@
 <div class="container-fluid dashboard-container">
 
+    @if (isAdmin === null) {
+    <div class="dash-empty">Loading…</div>
+    } @else if (!isAdmin) {
+    <h2 class="section-title">Welcome</h2>
+    <p class="dash-empty">Choose a module from the menu to get started.</p>
+    } @else {
+
     <app-turnover-report></app-turnover-report>
 
     <h2 class="section-title">Accommodation bookings</h2>
@@ -141,5 +148,6 @@
         </div>
     </div>
 
+    }
     }
 </div>

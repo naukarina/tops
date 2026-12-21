@@ -56,8 +56,29 @@
   justify-content: flex-end;
 }
 
-.mat-column-actions {
-  // Styles for sticky actions column
+// Sticky actions: a soft edge, so rows scrolling under it look intended, not cut off.
+.mat-column-actions.mat-mdc-table-sticky-border-elem-right {
+  box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.18);
+}
+
+.cell-end {
+  text-align: right;
+
+  ::ng-deep .mat-sort-header-container {
+    justify-content: flex-end;
+  }
+}
+
+.cell-nowrap {
+  white-space: nowrap;
+}
+
+.cell-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: rgba(0, 0, 0, 0.56);
+  white-space: nowrap;
 }
 
 .mat-row.mat-no-data-row td {

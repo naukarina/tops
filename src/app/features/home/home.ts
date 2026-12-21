@@ -4,7 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription, switchMap, tap } from 'rxjs';
+import { PermissionService } from '@core/auth/permission.service';
 import Chart from 'chart.js/auto';
 import { AccommodationService } from '../accommodations/services/accommodation.service';
 import { Accommodation } from '../accommodations/models/accommodation.model';
@@ -40,11 +41,14 @@ interface StatusRow {
 })
 export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   private service = inject(AccommodationService);
+  private permissions = inject(PermissionService);
   private sub?: Subscription;
   private charts: Chart[] = [];
   private viewReady = false;
   private bookings: Accommodation[] = [];
 
+  /** null until the profile is known; only admins and platform admins get the dashboard. */
+  isAdmin: boolean | null = null;
   loading = true;
   currency = 'EUR';
   stats = {
@@ -60,12 +64,18 @@ export class HomeComponent implements OnInit, AfterViewInit, OnDestroy {
   upcomingCheckIns: Accommodation[] = [];
 
   ngOnInit(): void {
-    this.sub = this.service.getAll().subscribe((data) => {
-      this.bookings = data ?? [];
-      this.computeStats();
-      this.loading = false;
-      this.scheduleRender();
-    });
+    this.sub = this.permissions
+      .isAdmin()
+      .pipe(
+        tap((admin) => (this.isAdmin = admin)),
+        switchMap((admin) => (admin ? this.service.getAll() : EMPTY)),
+      )
+      .subscribe((data) => {
+        this.bookings = data ?? [];
+        this.computeStats();
+        this.loading = false;
+        this.scheduleRender();
+      });
   }
 
   ngAfterViewInit(): void {
